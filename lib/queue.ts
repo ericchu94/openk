@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { onMusicChanged } from "./changes";
 import { DATA, inDir, readJson, writeJson } from "./files";
 import { addTrack, getTrack } from "./library";
 import { getLyrics, getMatchedLyrics } from "./lyrics";
@@ -17,6 +18,7 @@ type Listener = (state: QueueState) => void;
 class Queue {
   private listeners = new Set<Listener>();
   private preparing = false;
+  private reload: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<unknown> = Promise.resolve();
 
   private constructor(private state: QueueState) {}
@@ -39,6 +41,7 @@ class Queue {
     for (const entry of queue.entries()) {
       if (entry.status !== "ready" && entry.status !== "error") entry.status = "waiting";
     }
+    onMusicChanged(() => queue.musicChanged());
     void queue.prepare();
     return queue;
   }
@@ -49,6 +52,15 @@ class Queue {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  /** Tells open pages to reload, once for a burst of changes. */
+  musicChanged() {
+    clearTimeout(this.reload);
+    this.reload = setTimeout(() => {
+      this.state.libraryVersion++;
+      this.changed();
+    }, 200);
   }
 
   connectPlayer() {

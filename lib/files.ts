@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { musicChanged } from "./changes";
 
 // The folders hold user data, so keep them out of the build's file tracing.
 export const inDir = (dir: string, ...names: string[]) =>
@@ -39,9 +40,13 @@ export async function writeFileSafely(file: string, data: string | Buffer) {
 export const writeJson = (file: string, data: unknown) =>
   writeFileSafely(file, JSON.stringify(data, null, 2));
 
+/** When each saved response was last checked, so typing doesn't start dozens of checks. */
+const lastChecks = new Map<string, number>();
+
 /**
- * Returns the saved copy of a source's response if it is recent enough, otherwise loads
- * and saves a new one. If loading fails, an old copy is better than nothing.
+ * Returns the saved copy of a source's response straight away. If it is older than
+ * `maxAgeSeconds`, this also checks the source in the background, and open pages reload
+ * if something changed. Only waits for the source if nothing is saved yet.
  */
 export async function cachedJson<T>(
   source: string,
@@ -51,18 +56,25 @@ export async function cachedJson<T>(
 ): Promise<T> {
   const file = inDir(CACHE, source, "responses", `${hashId(key)}.json`);
   const saved = await readJson<{ key: string; value: T }>(file);
-  const age = saved && (Date.now() - (await stat(file)).mtimeMs) / 1000;
-  if (saved && age !== null && age < maxAgeSeconds) return saved.value;
-
-  try {
+  if (!saved) {
     const value = await load();
     await writeJson(file, { key, value });
     return value;
-  } catch (error) {
-    if (!saved) throw error;
-    console.warn(`Using an old copy of ${source} ${key}.`, error);
-    return saved.value;
   }
+
+  const checkedAt = Math.max((await stat(file)).mtimeMs, lastChecks.get(file) ?? 0);
+  if (Date.now() - checkedAt > maxAgeSeconds * 1000) {
+    const refresh = async () => {
+      const value = await load();
+      await writeJson(file, { key, value });
+      if (JSON.stringify(value) !== JSON.stringify(saved.value)) musicChanged();
+    };
+    lastChecks.set(file, Date.now());
+    refresh().catch((error) =>
+      console.warn(`Still using the old copy of ${source} ${key}.`, error),
+    );
+  }
+  return saved.value;
 }
 
 /** Images are kept until the cache is deleted. */

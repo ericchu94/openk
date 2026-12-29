@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Suggestions } from "../api/search/route";
 import { Cover } from "../cover";
+import { useQueue } from "../use-queue";
 import { SongRow } from "./song-row";
 
 const TYPING_PAUSE_MS = 120;
@@ -26,6 +27,7 @@ function Search({ submitted }: { submitted: string }) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const query = text.trim();
+  const musicVersion = useQueue().state?.libraryVersion;
 
   useEffect(() => {
     if (!open || !query) return;
@@ -46,7 +48,8 @@ function Search({ submitted }: { submitted: string }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, query]);
+    // Searches again when new music turns up, so it appears without retyping.
+  }, [open, query, musicVersion]);
 
   useEffect(() => {
     if (!open) return;

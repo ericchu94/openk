@@ -6,7 +6,8 @@ import { cachedImage, cachedJson, inDir } from "../files";
 import { filterLibrary } from "../text";
 import type { Source, SourceAlbum, SourceArtist, SourceTrack } from "./types";
 
-const CACHE_SECONDS = 5 * 60;
+/** How old a saved response can be before checking Jellyfin for changes. */
+const CACHE_SECONDS = 5;
 
 /** The parts of a Jellyfin item that we use. */
 type Item = {

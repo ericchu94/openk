@@ -52,7 +52,7 @@ async function Content({ params }: Pick<Props, "params">) {
           </p>
         </div>
       </div>
-      <Songs source={info} songs={tracks} library={library} />
+      <Songs source={info} songs={tracks} library={library} linkToAlbum={false} />
     </>
   );
 }

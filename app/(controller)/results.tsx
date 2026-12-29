@@ -13,10 +13,12 @@ export function Songs({
   source,
   songs,
   library,
+  linkToAlbum,
 }: {
   source: SourceInfo;
   songs: SourceTrack[];
   library: Track[];
+  linkToAlbum?: boolean;
 }) {
   return (
     <ul className="-mx-2">
@@ -32,6 +34,7 @@ export function Songs({
           source={source.id}
           songId={song.id}
           canPlay={source.canDownload}
+          linkToAlbum={linkToAlbum}
         />
       ))}
     </ul>

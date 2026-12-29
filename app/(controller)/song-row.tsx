@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Cover } from "../cover";
 import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
 import { send, useQueue } from "../use-queue";
@@ -17,6 +18,7 @@ export function SongRow({
   songId,
   canPlay,
   inLibrary,
+  linkToAlbum = true,
 }: {
   title: string;
   artist: string;
@@ -28,6 +30,8 @@ export function SongRow({
   /** False if the source only has information about the song. */
   canPlay: boolean;
   inLibrary: boolean;
+  /** Turn off on the album's own page, where tapping the cover adds the song instead. */
+  linkToAlbum?: boolean;
 }) {
   const { state } = useQueue();
   const [adding, setAdding] = useState(false);
@@ -60,7 +64,11 @@ export function SongRow({
           canPlay ? "hover:bg-foreground/5 active:bg-foreground/10" : "opacity-60"
         }`}
       >
-        <AlbumCover song={song} className="size-12 rounded" />
+        {linkToAlbum ? (
+          <AlbumCover song={song} className="size-12 rounded" />
+        ) : (
+          <Cover src={image} name={title} className="size-12 rounded" />
+        )}
         <div className="min-w-0 flex-1">
           <button
             data-result

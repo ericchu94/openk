@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useQueue } from "../use-queue";
 
-/** Reloads the page's data when a song is added to the library, from any device. */
+/** Reloads the page's data when the library or a source has new music. */
 export function LibraryUpdates() {
   const router = useRouter();
   const version = useQueue().state?.libraryVersion;
