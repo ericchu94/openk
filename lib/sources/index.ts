@@ -1,10 +1,15 @@
 import { createJellyfin } from "./jellyfin";
 import { local } from "./local";
 import type { SearchResults, Source } from "./types";
+import { youtube } from "./youtube";
 
 export function getSources(): Source[] {
   const jellyfin = createJellyfin(process.env.JELLYFIN_URL, process.env.JELLYFIN_API_KEY);
-  return jellyfin ? [local, jellyfin] : [local];
+  return [
+    local,
+    ...(jellyfin ? [jellyfin] : []),
+    ...(process.env.OPENK_YOUTUBE === "1" ? [youtube] : []),
+  ];
 }
 
 export const getSource = (id: string) =>
@@ -16,10 +21,22 @@ export type SourceSearch = {
   results: SearchResults | null;
 };
 
-/** Searches every source at once. One failing doesn't affect the others. */
-export async function searchAll(query: string): Promise<SourceSearch[]> {
+/** Sources to offer a separate search for. */
+export const getOnRequestSources = () =>
+  getSources()
+    .filter((source) => source.onRequest)
+    .map(({ id, name }) => ({ id, name }));
+
+/**
+ * Searches one source or, without `only`, every source that isn't just searched on request.
+ * One failing doesn't affect the others.
+ */
+export async function searchAll(query: string, only?: string): Promise<SourceSearch[]> {
+  const sources = getSources().filter((source) =>
+    only ? source.id === only : !source.onRequest,
+  );
   return Promise.all(
-    getSources().map(async (source) => ({
+    sources.map(async (source) => ({
       source: {
         id: source.id,
         name: source.name,

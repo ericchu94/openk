@@ -26,6 +26,15 @@ unset, or a GPU run fails, the app uses the CPU.
 Set `JELLYFIN_URL` and `JELLYFIN_API_KEY` in `.env.local`. Create the key in Jellyfin
 under Dashboard > API Keys.
 
+### YouTube Music (optional)
+
+Set `OPENK_YOUTUBE=1` in `.env.local`, and install [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+and Deno (`yay -S yt-dlp deno`). This adds a **Search YouTube Music** button under the
+search results.
+
+Downloading from YouTube is against its terms of service, so whether to use this is up to
+you. When it stops working, update yt-dlp first.
+
 ## Use
 
 1. Run `npm run dev`, or `npm run build` and `npm start`.
@@ -37,7 +46,8 @@ under Dashboard > API Keys.
 Each room has its own queue, history and settings. Rooms are deleted after a week without
 use.
 
-Songs come from Jellyfin and from audio files in `songs/`. Queued songs are downloaded,
+Songs come from Jellyfin, from audio files in `songs/` and, if you turn it on, from YouTube
+Music. Queued songs are downloaded,
 separated and given lyrics in the background, one at a time.
 
 Anyone on the network can start a room, or control one if they know its code. There is no

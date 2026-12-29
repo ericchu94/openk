@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { listTracks, type Track } from "@/lib/library";
-import { searchAll, type SourceSearch } from "@/lib/sources";
+import { getOnRequestSources, searchAll, type SourceSearch } from "@/lib/sources";
+import { RoomLink } from "../room-link";
+import { moreHref } from "./more-href";
 import { QueueView } from "./queue/view";
 import { Albums, Artists, Section, Songs } from "./results";
 
@@ -16,19 +18,36 @@ export default function Home({ searchParams }: PageProps<"/r/[room]">) {
 }
 
 async function Content({ searchParams }: Pick<PageProps<"/r/[room]">, "searchParams">) {
-  const { q } = await searchParams;
-  const query = (Array.isArray(q) ? q[0] : q)?.trim();
-  return query ? <Search query={query} /> : <QueueView />;
+  const { q, from } = await searchParams;
+  const query = first(q)?.trim();
+  return query ? <Search query={query} from={first(from)} /> : <QueueView />;
 }
 
-async function Search({ query }: { query: string }) {
-  const [library, searches] = await Promise.all([listTracks(), searchAll(query)]);
+const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
+
+async function Search({ query, from }: { query: string; from?: string }) {
+  const [library, searches] = await Promise.all([listTracks(), searchAll(query, from)]);
   const shown = searches.filter(({ results }) => !results || !isEmpty(results));
 
-  if (shown.length === 0) return <p>No results for “{query}”.</p>;
-  return shown.map((search) => (
-    <SourceResults key={search.source.id} search={search} library={library} />
-  ));
+  return (
+    <>
+      {shown.length === 0 && <p>No results for “{query}”.</p>}
+      {shown.map((search) => (
+        <SourceResults key={search.source.id} search={search} library={library} />
+      ))}
+      {!from &&
+        getOnRequestSources().map(({ id, name }) => (
+          <RoomLink
+            key={id}
+            href={moreHref(id, query)}
+            prefetch={false}
+            className="flex min-h-11 items-center justify-center rounded-md border border-foreground/25 px-4 py-2 text-center text-sm font-medium hover:bg-foreground/5"
+          >
+            Search {name} for “{query}”
+          </RoomLink>
+        ))}
+    </>
+  );
 }
 
 const isEmpty = (results: NonNullable<SourceSearch["results"]>) =>

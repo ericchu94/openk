@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getAddress } from "@/lib/address";
-import { getSources } from "@/lib/sources";
+import { getOnRequestSources, getSources } from "@/lib/sources";
 import { LibraryUpdates } from "./library-updates";
 import { NoPlayer } from "./no-player";
 import { NowPlayingBar } from "./now-playing-bar";
@@ -35,7 +35,7 @@ export default function ControllerLayout({ children }: { children: React.ReactNo
             </nav>
           </div>
           <Suspense fallback={<div className="h-11" />}>
-            <SearchBox />
+            <SearchBox more={getOnRequestSources()} />
           </Suspense>
         </header>
         <NoPlayer />

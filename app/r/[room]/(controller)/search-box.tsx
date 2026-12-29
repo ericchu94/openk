@@ -8,16 +8,20 @@ import { Cover } from "../cover";
 import { useQueue, useRoom } from "../use-queue";
 import { SongRow } from "./song-row";
 import { RoomLink } from "../room-link";
+import { moreHref } from "./more-href";
 
 const TYPING_PAUSE_MS = 120;
 
-export function SearchBox() {
+type MoreSource = { id: string; name: string };
+
+/** `more` are the sources that are only searched on request. */
+export function SearchBox({ more }: { more: MoreSource[] }) {
   const submitted = useSearchParams().get("q") ?? "";
   // Starts over with the new query after searching, or going back or forward.
-  return <Search key={submitted} submitted={submitted} />;
+  return <Search key={submitted} submitted={submitted} more={more} />;
 }
 
-function Search({ submitted }: { submitted: string }) {
+function Search({ submitted, more }: { submitted: string; more: MoreSource[] }) {
   const [text, setText] = useState(submitted);
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<{ query: string; suggestions: Suggestions } | null>(
@@ -119,6 +123,21 @@ function Search({ submitted }: { submitted: string }) {
             </p>
           ) : (
             <Results suggestions={found.suggestions} query={found.query} />
+          )}
+          {more.length > 0 && (
+            <div className="mt-2 border-t border-foreground/15 pt-2">
+              {more.map((source) => (
+                <RoomLink
+                  key={source.id}
+                  href={moreHref(source.id, query)}
+                  prefetch={false}
+                  data-result
+                  className="flex min-h-11 items-center rounded-md px-2 font-medium hover:bg-foreground/5"
+                >
+                  Search {source.name} for “{query}”
+                </RoomLink>
+              ))}
+            </div>
           )}
         </div>
       )}

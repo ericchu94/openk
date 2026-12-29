@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getSource } from "@/lib/sources";
+import { moreHref } from "../../../../more-href";
 
 type Props = PageProps<"/r/[room]/go/[source]/[id]/[to]">;
 
@@ -15,8 +16,14 @@ export default function GoPage({ params }: Props) {
 
 async function Go({ params }: Pick<Props, "params">): Promise<never> {
   const { room, source, id, to } = await params;
-  const song = await getSource(source)?.track(id);
+  const from = getSource(source);
+  const song = await from?.track(id);
   const target = to === "album" ? song?.albumId : to === "artist" ? song?.artistId : null;
+  if (song && from?.onRequest) {
+    // These have no pages for albums and artists, so search for them instead.
+    const query = to === "album" ? `${song.artist} ${song.album ?? ""}` : song.artist;
+    redirect(`/r/${room}${moreHref(source, query.trim()).slice(1)}`);
+  }
   if (!target) notFound();
   redirect(`/r/${room}/browse/${source}/${to}/${target}`);
 }

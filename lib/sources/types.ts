@@ -35,6 +35,11 @@ export type SearchResults = {
 export interface Source {
   id: string;
   name: string;
+  /**
+   * Set for huge catalogs, which are only searched when someone asks for it, so they don't
+   * bury the music you have.
+   */
+  onRequest?: true;
   search(query: string): Promise<SearchResults>;
   track(id: string): Promise<SourceTrack | null>;
   album(id: string): Promise<{ album: SourceAlbum; tracks: SourceTrack[] } | null>;
