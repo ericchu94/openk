@@ -43,7 +43,6 @@ next-env.d.ts
 # openk
 /*.flac
 /models/
-/output/
-/lyrics/
+/data/
 /songs/*
 !/songs/.gitkeep

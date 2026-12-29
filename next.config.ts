@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Lets phones on the home network use the dev server.
+  allowedDevOrigins: ["10.*.*.*", "192.168.*.*"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

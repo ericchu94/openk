@@ -1,12 +1,8 @@
-import { execFile } from "node:child_process";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { promisify } from "node:util";
 import { parse } from "yaml";
+import { readJson, writeJson } from "./files";
+import { trackFile, type Track } from "./library";
+import { simplify } from "./text";
 
-const run = promisify(execFile);
-
-const LYRICS = path.join(process.cwd(), "lyrics");
 const API = "https://lrclib.net/api";
 /** How far a lyric entry's length may be from ours before it's likely another version. */
 const MAX_LENGTH_DIFFERENCE = 3;
@@ -16,60 +12,29 @@ export type LyricWord = { text: string; start: number; end: number };
 export type LyricLine = { start: number; end: number; words: LyricWord[] };
 export type Lyrics = { language: string | null; lines: LyricLine[] };
 
-type Tags = { title: string; artist: string; album?: string; duration: number };
-
 /** The parts of an LRCLIB entry that we use. */
 type Entry = {
+  trackName: string;
+  hasWordSync?: boolean;
   duration: number;
   syncedLyrics: string | null;
   lyricsfile?: string | null;
 };
 
-/** Synced lyrics for an audio file, from disk if we have them, otherwise from LRCLIB. */
-export async function getLyrics(audioFile: string): Promise<Lyrics | null> {
-  const cache = path.join(
-    /*turbopackIgnore: true*/ LYRICS,
-    `${path.basename(audioFile, path.extname(audioFile))}.json`,
-  );
-  const saved = await readSaved(cache, audioFile);
+/** A song's synced lyrics, from disk if we have them, otherwise from LRCLIB. */
+export async function getLyrics(track: Track): Promise<Lyrics | null> {
+  const file = trackFile(track.id, "lyrics.json");
+  const saved = await readJson<Lyrics>(file);
   if (saved) return saved;
 
-  const tags = await readTags(audioFile);
-  const entry = tags && (await findEntry(tags));
+  const entry = await findEntry(track);
   const lyrics = entry && parseEntry(entry);
   if (!lyrics) return null;
-
-  await mkdir(LYRICS, { recursive: true });
-  await writeFile(cache, JSON.stringify(lyrics));
+  await writeJson(file, lyrics);
   return lyrics;
 }
 
-/** Ignores lyrics older than the audio, in case the song was replaced. */
-async function readSaved(cache: string, audioFile: string): Promise<Lyrics | null> {
-  try {
-    if ((await stat(cache)).mtimeMs < (await stat(audioFile)).mtimeMs) return null;
-    return JSON.parse(await readFile(cache, "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-async function readTags(audioFile: string): Promise<Tags | null> {
-  const { stdout } = await run("ffprobe", [
-    "-v", "error",
-    "-show_entries", "format=duration:format_tags=title,artist,album",
-    "-of", "json",
-    audioFile,
-  ]);
-  const { duration, tags = {} } = JSON.parse(stdout).format;
-  // Tag names are upper case in some files.
-  const { title, artist, album } = Object.fromEntries(
-    Object.entries<string>(tags).map(([key, value]) => [key.toLowerCase(), value]),
-  );
-  return title && artist ? { title, artist, album, duration: Number(duration) } : null;
-}
-
-async function findEntry({ title, artist, album, duration }: Tags) {
+async function findEntry({ title, artist, album, duration }: Track) {
   if (album) {
     const exact = await query<Entry>("get", {
       track_name: title,
@@ -80,14 +45,50 @@ async function findEntry({ title, artist, album, duration }: Tags) {
     if (exact?.syncedLyrics) return exact;
   }
 
+  for (const name of artistNames(artist)) {
+    const results = await query<Entry[]>("search", {
+      track_name: title,
+      artist_name: name,
+    });
+    const best = bestMatch(results ?? [], title, duration);
+    if (best) return best;
+  }
+  return null;
+}
+
+/**
+ * The artist as tagged, then each name within it. LRCLIB may list "G.E.M. 鄧紫棋" under
+ * either name alone, and "A, B" or "A feat. B" under just the first artist.
+ */
+function artistNames(artist: string) {
+  const parts = artist
+    .split(/[,;/&()]|\b(?:feat|ft)\b\.?/i)
+    .flatMap((part) => part.match(NAME_IN_ONE_SCRIPT) ?? [])
+    .map((name) => name.trim())
+    .filter((name) => /[\p{L}\p{N}]/u.test(name));
+  return [...new Set([artist, ...parts])].slice(0, 5);
+}
+
+const EAST_ASIAN =
+  "\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}";
+const NAME_IN_ONE_SCRIPT = new RegExp(
+  `[${EAST_ASIAN}][${EAST_ASIAN}\\s]*|[^${EAST_ASIAN}]+`,
+  "gu",
+);
+
+/** Only entries of about our length, preferring the same title, then word timing. */
+function bestMatch(entries: Entry[], title: string, duration: number) {
   const difference = (entry: Entry) => Math.abs(entry.duration - duration);
-  const results = await query<Entry[]>("search", {
-    track_name: title,
-    artist_name: artist,
-  });
-  return (results ?? [])
+  const otherTitle = (entry: Entry) =>
+    Number(simplify(entry.trackName) !== simplify(title));
+  return entries
     .filter((e) => e.syncedLyrics && difference(e) <= MAX_LENGTH_DIFFERENCE)
-    .sort((a, b) => difference(a) - difference(b))[0];
+    .sort(
+      (a, b) =>
+        otherTitle(a) - otherTitle(b) ||
+        Number(b.hasWordSync ?? false) - Number(a.hasWordSync ?? false) ||
+        difference(a) - difference(b),
+    )[0];
 }
 
 async function query<T>(endpoint: string, params: Record<string, string>) {
@@ -105,6 +106,10 @@ function parseEntry(entry: Entry): Lyrics | null {
     (entry.syncedLyrics && parseLrc(entry.syncedLyrics, entry.duration));
   return lyrics && lyrics.lines.length > 0 ? lyrics : null;
 }
+
+/** LRCLIB sometimes has made-up codes such as "z1". */
+const validLanguage = (code?: string) =>
+  code && /^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(code) ? code : null;
 
 /** LRCLIB's YAML format, which can include a start time for each word. */
 function parseLyricsfile(source: string): Lyrics | null {
@@ -138,7 +143,7 @@ function parseLyricsfile(source: string): Lyrics | null {
       : [{ text: line.text, start, end }];
     return { start, end, words };
   });
-  return { language: file?.metadata?.language ?? null, lines };
+  return { language: validLanguage(file?.metadata?.language), lines };
 }
 
 /** The common "[mm:ss.xx] text" format, timed by line. Blank lines mark where singing stops. */

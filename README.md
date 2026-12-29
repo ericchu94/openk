@@ -21,18 +21,35 @@ Set `OPENK_GPU_DIR` in `.env.local` to the WSL path of a Windows folder that has
 Python 3.12 venv in `venv/` with `audio-separator[dml]==0.49.2` installed. If it is
 unset, or a GPU run fails, the app uses the CPU.
 
+### Jellyfin (optional)
+
+Set `JELLYFIN_URL` and `JELLYFIN_API_KEY` in `.env.local`. Create the key in Jellyfin
+under Dashboard > API Keys.
+
 ## Use
 
-1. Put `.wav` files in `songs/`. To convert a FLAC:
-   `ffmpeg -i song.flac -map 0:a -c:a pcm_s16le songs/song.wav`
-2. Run `npm run dev` and open http://localhost:3000.
-3. Click **Separate vocals**, then use the faders to mix the two tracks. They are
-   saved to `output/<song>/` as `instrumental.wav` and `vocals.wav`.
+1. Run `npm run dev`, or `npm run build` and `npm start`.
+2. Open `/player` on the big screen and press **Start the player**. All sound comes from
+   this window.
+3. Open `/` on a phone on the same network. The player shows the address. Search, and tap
+   a song to queue it.
 
-Lyrics come from [LRCLIB](https://lrclib.net) and highlight as they are sung. The app
-looks a song up by the title, artist, album and length in the file, so the `.wav` needs
-title and artist tags (ffmpeg keeps them when converting). Lyrics are saved to
-`lyrics/`; delete a file there to fetch it again.
+Songs come from Jellyfin and from audio files in `songs/`. Queued songs are downloaded,
+separated and given lyrics in the background, one at a time.
+
+Anyone on the network can control the queue. There is no login.
+
+## How it works
+
+- `lib/sources/`: where music comes from. To add one, implement `Source` from `types.ts`
+  and list it in `index.ts`.
+- `lib/queue.ts`: the queue that the player and controllers share, which also prepares
+  songs. Browsers follow it through `/api/queue`.
+- `data/tracks/<id>/`: everything about one song: the original, cover, lyrics and stems
+  for each model. Delete `lyrics.json` or a model's folder to make it again.
+- `data/cache/`: copies of what sources returned. Safe to delete.
+
+Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and length.
 
 The first run downloads the model (64 MB) into `models/`. To try another model,
 change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.

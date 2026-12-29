@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { findInLibrary, type Track } from "@/lib/library";
+import type { SourceAlbum, SourceArtist, SourceTrack } from "@/lib/sources/types";
+import { Cover } from "../cover";
+import { SongRow } from "./song-row";
+
+type SourceInfo = { id: string; canDownload: boolean };
+
+const imageUrl = (source: SourceInfo, image: string | null) =>
+  image && `/api/image/${source.id}/${image}`;
+
+export function Songs({
+  source,
+  songs,
+  library,
+}: {
+  source: SourceInfo;
+  songs: SourceTrack[];
+  library: Track[];
+}) {
+  return (
+    <ul className="-mx-2">
+      {songs.map((song) => (
+        <SongRow
+          key={song.id}
+          title={song.title}
+          artist={song.artist}
+          album={song.album}
+          duration={song.duration}
+          image={imageUrl(source, song.image)}
+          inLibrary={findInLibrary(library, source.id, song) !== null}
+          from={source.canDownload ? { source: source.id, songId: song.id } : null}
+        />
+      ))}
+    </ul>
+  );
+}
+
+const GRID = "grid grid-cols-2 gap-4 sm:grid-cols-4";
+
+export function Albums({ source, albums }: { source: SourceInfo; albums: SourceAlbum[] }) {
+  return (
+    <ul className={GRID}>
+      {albums.map((album) => (
+        <li key={album.id}>
+          <Link href={`/browse/${source.id}/album/${album.id}`} className="group block space-y-2">
+            <Cover
+              src={imageUrl(source, album.image)}
+              name={album.title}
+              className="aspect-square w-full rounded-md text-3xl"
+            />
+            <span className="block text-sm">
+              <span className="block truncate font-medium group-hover:underline">
+                {album.title}
+              </span>
+              <span className="block truncate text-foreground/70">
+                {[album.artist, album.year].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Artists({
+  source,
+  artists,
+}: {
+  source: SourceInfo;
+  artists: SourceArtist[];
+}) {
+  return (
+    <ul className={GRID}>
+      {artists.map((artist) => (
+        <li key={artist.id}>
+          <Link
+            href={`/browse/${source.id}/artist/${artist.id}`}
+            className="group block space-y-2 text-center"
+          >
+            <Cover
+              src={imageUrl(source, artist.image)}
+              name={artist.name}
+              className="aspect-square w-full rounded-full text-3xl"
+            />
+            <span className="block truncate text-sm font-medium group-hover:underline">
+              {artist.name}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}

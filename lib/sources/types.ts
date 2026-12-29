@@ -1,0 +1,47 @@
+/** `image` is an ID to pass to the source's `image` method. All IDs must be safe in URLs. */
+export type SourceTrack = {
+  id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  /** Seconds. */
+  duration: number;
+  image: string | null;
+};
+
+export type SourceAlbum = {
+  id: string;
+  title: string;
+  artist: string;
+  /** The same artists one by one, for linking to them. Empty if they have no page. */
+  artistLinks: { id: string; name: string }[];
+  year: number | null;
+  image: string | null;
+};
+
+export type SourceArtist = { id: string; name: string; image: string | null };
+
+export type SearchResults = {
+  tracks: SourceTrack[];
+  albums: SourceAlbum[];
+  artists: SourceArtist[];
+};
+
+/** Somewhere to find music. To add one, implement this and list it in ./index.ts. */
+export interface Source {
+  id: string;
+  name: string;
+  search(query: string): Promise<SearchResults>;
+  track(id: string): Promise<SourceTrack | null>;
+  album(id: string): Promise<{ album: SourceAlbum; tracks: SourceTrack[] } | null>;
+  artist(
+    id: string,
+  ): Promise<{ artist: SourceArtist; albums: SourceAlbum[]; tracks: SourceTrack[] } | null>;
+  /** A JPEG. */
+  image(id: string): Promise<Buffer | null>;
+  /**
+   * Saves the audio in `dir` and returns its file name. Leave this out for sources that
+   * only have information about music, such as Spotify.
+   */
+  download?(id: string, dir: string): Promise<string>;
+}

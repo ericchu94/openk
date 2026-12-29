@@ -4,18 +4,17 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-const MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx";
+export const MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx";
 const MODEL_DIR = path.join(process.cwd(), "models");
 
 export type Device = "gpu" | "cpu";
 type OnProgress = (progress: number) => void;
 
-/** Writes instrumental.wav and vocals.wav into `outDir`, and returns the device that was used. */
+/** Writes instrumental.flac and vocals.flac into `outDir`, and returns the device that was used. */
 export async function separateStems(
   source: string,
   outDir: string,
   onProgress: OnProgress,
-  onFallback: () => void,
 ): Promise<Device> {
   const gpuDir = process.env.OPENK_GPU_DIR;
   if (gpuDir) {
@@ -24,7 +23,7 @@ export async function separateStems(
       return "gpu";
     } catch (error) {
       console.warn("GPU separation failed, using the CPU instead.", error);
-      onFallback();
+      onProgress(0);
     }
   }
   await runSeparator("audio-separator", source, outDir, MODEL_DIR, [], onProgress);
@@ -67,7 +66,7 @@ function runSeparator(
     "--model_filename", MODEL,
     "--model_file_dir", modelDir,
     "--output_dir", outDir,
-    "--output_format", "WAV",
+    "--output_format", "FLAC",
     "--custom_output_names",
     JSON.stringify({ Instrumental: "instrumental", Vocals: "vocals" }),
     ...extraArgs,

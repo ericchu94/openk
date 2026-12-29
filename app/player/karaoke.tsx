@@ -4,14 +4,13 @@ import { memo, useEffect, useRef, useState } from "react";
 import type { LyricLine, Lyrics, LyricWord } from "@/lib/lyrics";
 
 export function Karaoke({
-  name,
+  id,
   position,
   onSeek,
 }: {
-  name: string;
+  id: string;
   position: number;
-  /** Omitted until the tracks are loaded. */
-  onSeek?: (seconds: number) => void;
+  onSeek: (seconds: number) => void;
 }) {
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [message, setMessage] = useState("Finding lyrics…");
@@ -20,7 +19,7 @@ export function Karaoke({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/lyrics?name=${encodeURIComponent(name)}`, {
+    fetch(`/api/tracks/${id}/lyrics`, {
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -33,7 +32,7 @@ export function Karaoke({
         if (!controller.signal.aborted) setMessage(e.message);
       });
     return () => controller.abort();
-  }, [name]);
+  }, [id]);
 
   const active = lyrics
     ? lyrics.lines.findLastIndex((line) => line.start <= position)
@@ -51,7 +50,7 @@ export function Karaoke({
     });
   }, [active]);
 
-  if (!lyrics) return <p className="text-sm text-foreground/70">{message}</p>;
+  if (!lyrics) return <p className="m-auto text-2xl text-foreground/70">{message}</p>;
 
   return (
     <div
@@ -59,18 +58,21 @@ export function Karaoke({
       role="region"
       aria-label="Lyrics"
       lang={lyrics.language ?? undefined}
-      className="relative h-72 overflow-y-auto py-28 text-center text-xl font-semibold [mask-image:linear-gradient(transparent,black_25%,black_75%,transparent)] [scrollbar-width:none] sm:text-2xl"
+      className="relative min-h-0 flex-1 overflow-y-auto px-8 text-center text-[clamp(1.75rem,4.5vw,4.5rem)] leading-tight font-semibold [mask-image:linear-gradient(transparent,black_25%,black_75%,transparent)] [scrollbar-width:none]"
     >
-      {lyrics.lines.map((line, i) => (
-        <Line
-          key={i}
-          ref={i === active ? activeLine : undefined}
-          line={line}
-          // Only the active line changes from frame to frame.
-          position={i === active ? position : null}
-          onSeek={onSeek}
-        />
-      ))}
+      {/* Padding on the panel itself would stop it from shrinking to fit the screen. */}
+      <div className="py-[40vh]">
+        {lyrics.lines.map((line, i) => (
+          <Line
+            key={i}
+            ref={i === active ? activeLine : undefined}
+            line={line}
+            // Only the active line changes from frame to frame.
+            position={i === active ? position : null}
+            onSeek={onSeek}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -83,18 +85,17 @@ const Line = memo(function Line({
 }: {
   line: LyricLine;
   position: number | null;
-  onSeek?: (seconds: number) => void;
+  onSeek: (seconds: number) => void;
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <button
       ref={ref}
-      // The position slider does the same job without 40 extra tab stops.
+      // Seeking is on the controller too, so skip 40 extra tab stops.
       tabIndex={-1}
-      disabled={!onSeek}
       aria-current={position !== null || undefined}
-      onClick={() => onSeek?.(line.start)}
-      className="block w-full cursor-pointer px-2 py-2 break-keep text-foreground/35 transition-colors enabled:hover:text-foreground/60 disabled:cursor-default"
+      onClick={() => onSeek(line.start)}
+      className="block w-full cursor-pointer px-2 py-[0.4em] break-keep text-foreground/35 transition-colors hover:text-foreground/60"
     >
       {position === null
         ? line.words.map((word) => word.text).join("")

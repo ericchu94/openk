@@ -1,21 +1,37 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
+import path from "node:path";
 import { Readable } from "node:stream";
-import { audioPath, type Kind } from "@/lib/songs";
+import { getTrack, trackFile } from "@/lib/library";
+import { stemFile } from "@/lib/stems";
 
-const KINDS: string[] = ["original", "instrumental", "vocals"] satisfies Kind[];
+const TYPES: Record<string, string> = {
+  ".flac": "audio/flac",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+};
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ kind: string; name: string }> },
+  { params }: { params: Promise<{ id: string; kind: string }> },
 ) {
-  const { kind, name } = await params;
-  const file = KINDS.includes(kind) ? audioPath(kind as Kind, name) : null;
+  const { id, kind } = await params;
+  const track = await getTrack(id);
+  const file =
+    track &&
+    (kind === "original"
+      ? trackFile(id, track.audio)
+      : kind === "instrumental" || kind === "vocals"
+        ? stemFile(id, kind)
+        : null);
   const info = file && (await stat(file).catch(() => null));
   if (!file || !info) return new Response("Not found", { status: 404 });
 
   const headers: Record<string, string> = {
-    "Content-Type": "audio/wav",
+    "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream",
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-cache",
   };

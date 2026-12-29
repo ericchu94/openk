@@ -1,0 +1,46 @@
+import type { Stem, StemsResult } from "./stems";
+
+/** The source ID for songs that are already in the library. */
+export const LIBRARY = "library";
+
+export type Entry = {
+  /** Identifies this place in the queue: the same song can be queued twice. */
+  key: string;
+  source: string;
+  songId: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  duration: number;
+  image: string | null;
+  status: "waiting" | "downloading" | "separating" | "ready" | "error";
+  /** Separation progress, 0 to 1. */
+  progress: number;
+  /** Set once the song is ready. */
+  trackId: string | null;
+  stems: StemsResult | null;
+};
+
+export type QueueState = {
+  /** How many player windows are open and able to play sound. */
+  players: number;
+  current: Entry | null;
+  upcoming: Entry[];
+  playing: boolean;
+  /** Seconds into the current song, as last reported by the player. */
+  position: number;
+  /** `id` changes with every seek, so the player can tell when there is a new one. */
+  seek: { id: number; position: number };
+  /** Fader positions, 0 to 100. */
+  levels: Record<Stem, number>;
+};
+
+export type Command =
+  | { type: "add"; source: string; songId: string }
+  | { type: "remove" | "playNext" | "retry"; key: string }
+  | { type: "play" | "pause" | "skip" }
+  | { type: "seek"; position: number }
+  | { type: "level"; stem: Stem; value: number }
+  /** Sent by the player. The key stops a late message from affecting the next song. */
+  | { type: "position"; key: string; position: number }
+  | { type: "ended"; key: string };

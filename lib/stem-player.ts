@@ -1,4 +1,5 @@
-export type Stem = "instrumental" | "vocals";
+import type { Stem } from "./stems";
+
 export const STEMS: Stem[] = ["instrumental", "vocals"];
 
 /**
@@ -81,6 +82,12 @@ export class StemPlayer {
     if (wasPlaying) this.pause();
     this.offset = seconds;
     if (wasPlaying) this.play();
+  }
+
+  /** Stops for good, leaving the context usable for the next song. */
+  dispose() {
+    if (this.playing) this.pause();
+    STEMS.forEach((stem) => this.gains[stem].disconnect());
   }
 
   setGain(stem: Stem, value: number) {
