@@ -4,6 +4,7 @@ import { readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
 import { matchToVocals, shiftLyrics, type Match } from "./lyric-match";
 import { stemFile } from "./stems";
+import { keepLikelyVersion } from "./lyric-version";
 import { simplify, versionOf } from "./text";
 
 const API = "https://lrclib.net/api";
@@ -24,42 +25,58 @@ type Entry = {
   lyricsfile?: string | null;
 };
 
-/** A song's synced lyrics, from disk if we have them, otherwise from LRCLIB. */
-export async function getLyrics(track: Track): Promise<Lyrics | null> {
-  const file = trackFile(track.id, "lyrics.json");
-  const saved = await readJson<Lyrics>(file);
-  if (saved) return saved;
+/** Raise this when the way lyrics are chosen changes, to choose them again. */
+const CHOICE_VERSION = 2;
 
-  const [lyrics] = await findLyrics(track);
-  if (!lyrics) return null;
-  await writeJson(file, lyrics);
-  return lyrics;
+type Saved = Lyrics & { choice?: number; match?: Match };
+
+/**
+ * Reads lyrics from `file` in the song's folder, or finds and saves them. If that fails,
+ * uses the ones chosen by an older version of openk.
+ */
+async function savedLyrics(
+  track: Track,
+  file: string,
+  find: () => Promise<(Lyrics & { match?: Match }) | null>,
+): Promise<Lyrics | null> {
+  const full = trackFile(track.id, file);
+  const saved = await readJson<Saved>(full);
+  if (saved?.choice === CHOICE_VERSION) return saved;
+  try {
+    const lyrics = await find();
+    if (!lyrics) return saved;
+    await writeJson(full, { ...lyrics, choice: CHOICE_VERSION });
+    return lyrics;
+  } catch (error) {
+    if (!saved) throw error;
+    console.warn(`Using the earlier lyrics for ${track.title}.`, error);
+    return saved;
+  }
 }
+
+/** A song's synced lyrics, from disk if we have them, otherwise from LRCLIB. */
+export const getLyrics = (track: Track) =>
+  savedLyrics(track, "lyrics.json", async () => (await findLyrics(track))[0] ?? null);
 
 /**
  * Like getLyrics, but compares everything LRCLIB has for the song with the separated
  * vocals, and uses whichever is timed best. Saved separately, so either can be shown.
  */
 export async function getMatchedLyrics(track: Track): Promise<Lyrics | null> {
-  const file = trackFile(track.id, "lyrics-matched.json");
-  const saved = await readJson<Lyrics & { match: Match }>(file);
-  if (saved) return saved;
-
   const vocals = stemFile(track.id, "vocals");
   if (!(await stat(vocals).catch(() => null))) return getLyrics(track);
-  const candidates = await findLyrics(track).catch(async (error) => {
+  return savedLyrics(track, "lyrics-matched.json", async () => {
+    const candidates = await findLyrics(track);
+    if (candidates.length === 0) return null;
+    const match = await matchToVocals(candidates, vocals);
+    return { ...shiftLyrics(candidates[match.index], match.shift), match };
+  }).catch(async (error) => {
     // LRCLIB is down or busy. Show what we have, and try matching again next time.
     const unmatched = await getLyrics(track);
     if (!unmatched) throw error;
     console.warn("Couldn't match lyrics to the vocals.", error);
-    return null;
+    return unmatched;
   });
-  if (!candidates) return getLyrics(track);
-  if (candidates.length === 0) return null;
-  const match = await matchToVocals(candidates, vocals);
-  const lyrics = shiftLyrics(candidates[match.index], match.shift);
-  await writeJson(file, { ...lyrics, match });
-  return lyrics;
 }
 
 /** Everything LRCLIB has that could be this song, best match by name and length first. */
@@ -86,9 +103,10 @@ async function findLyrics({ title, artist, album, duration }: Track) {
 
   // Many entries are copies of each other.
   const unique = new Map<string, Lyrics>();
-  for (const lyrics of entries.map(parseEntry)) {
-    const key = JSON.stringify(lyrics?.lines);
-    if (lyrics && !unique.has(key)) unique.set(key, lyrics);
+  const found = entries.map(parseEntry).filter((lyrics) => lyrics !== null);
+  for (const lyrics of keepLikelyVersion(found)) {
+    const key = JSON.stringify(lyrics.lines);
+    if (!unique.has(key)) unique.set(key, lyrics);
   }
   return [...unique.values()];
 }
