@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Entry } from "@/lib/queue-types";
 import { STEMS, StemPlayer } from "@/lib/stem-player";
+import { playInSilentMode } from "@/lib/unmute-ios";
 import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
 import { useQueue, useRoom, useSend } from "../use-queue";
@@ -34,7 +35,10 @@ export function Player({ address }: { address: string }) {
           <h1 className="text-6xl font-semibold tracking-tight">openk</h1>
           <button
             autoFocus
-            onClick={() => setContext(new AudioContext())}
+            onClick={() => {
+              playInSilentMode();
+              setContext(new AudioContext());
+            }}
             className="cursor-pointer rounded-md bg-white px-8 py-4 text-xl font-medium text-black"
           >
             Start the player
