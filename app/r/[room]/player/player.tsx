@@ -9,6 +9,7 @@ import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
 import { useQueue, useRoom, useSend } from "../use-queue";
 import { QrCode } from "../qr-code";
+import { Share } from "../share";
 import { Karaoke } from "./karaoke";
 
 const REPORT_EVERY_MS = 1000;
@@ -84,16 +85,23 @@ export function Player({ address }: { address: string }) {
           )}
           <div className="flex shrink-0 items-center justify-between gap-6 @2xl:ml-auto">
             {connected ? (
-              <>
-                <p className="@2xl:text-right">
-                  Room <span className="font-mono text-white">{room}</span>
+              <Share
+                address={address}
+                label={`Room ${room}, show QR code`}
+                className="flex items-center gap-6 rounded-md text-left hover:text-white @2xl:text-right"
+              >
+                <span>
+                  Room{" "}
+                  <span className="font-mono text-white underline underline-offset-4">
+                    {room}
+                  </span>
                   <span className="block text-sm @2xl:text-base">
                     {address.replace(/^https?:\/\//, "")}
                   </span>
-                </p>
-                {/* No room for it on a phone, where the songs page has a Share button. */}
+                </span>
+                {/* Too small a screen for it on phones, but the button shows it. */}
                 {current && <QrCode url={url} className="hidden size-20 @2xl:block" />}
-              </>
+              </Share>
             ) : (
               <p>Reconnecting…</p>
             )}
@@ -141,7 +149,7 @@ function Screen({
   children: React.ReactNode;
 }) {
   return (
-    <main className="@container relative isolate flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-black text-white [--foreground:#fff]">
+    <main className="@container relative isolate flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-black text-white">
       {image && (
         <Image
           src={image}

@@ -55,7 +55,7 @@ export function Karaoke({
 
   if (!lyrics)
     return (
-      <p className="m-auto px-5 text-center text-xl text-balance @2xl:text-2xl text-foreground/70">
+      <p className="m-auto px-5 text-center text-xl text-balance @2xl:text-2xl text-white/70">
         {message}
       </p>
     );
@@ -103,7 +103,7 @@ const Line = memo(function Line({
       tabIndex={-1}
       aria-current={position !== null || undefined}
       onClick={() => onSeek(line.start)}
-      className="block w-full cursor-pointer px-2 py-[0.4em] text-balance break-keep text-foreground/35 transition-colors hover:text-foreground/60"
+      className="block w-full cursor-pointer px-2 py-[0.4em] text-balance break-keep text-white/35 transition-colors hover:text-white/60"
     >
       {position === null
         ? line.words.map((word) => word.text).join("")
@@ -121,7 +121,7 @@ function sungStyle({ start, end }: LyricWord, position: number): React.CSSProper
   const sung = Math.min(1, Math.max(0, (position - start) / Math.max(end - start, 0.01)));
   const edge = `${sung * 100}%`;
   return {
-    backgroundImage: `linear-gradient(to right, var(--foreground) ${edge}, transparent ${edge})`,
+    backgroundImage: `linear-gradient(to right, white ${edge}, transparent ${edge})`,
     backgroundClip: "text",
     WebkitBackgroundClip: "text",
   };

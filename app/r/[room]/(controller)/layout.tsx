@@ -5,7 +5,7 @@ import { LibraryUpdates } from "./library-updates";
 import { NoPlayer } from "./no-player";
 import { NowPlayingBar } from "./now-playing-bar";
 import { SearchBox } from "./search-box";
-import { Share } from "./share";
+import { Share } from "../share";
 import { RoomLink } from "../room-link";
 
 export default function ControllerLayout({ children }: { children: React.ReactNode }) {

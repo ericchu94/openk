@@ -3,14 +3,26 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
-import { QrCode } from "../qr-code";
-import { useRoom } from "../use-queue";
+import { QrCode } from "./qr-code";
+import { useRoom } from "./use-queue";
 
 const BUTTON =
   "h-11 flex-1 cursor-pointer rounded-md border border-foreground/25 px-4 text-sm font-medium";
 
-/** Shows how to join the room from another device. */
-export function Share({ address }: { address: string }) {
+/** A button that shows how to join the room from another device. */
+export function Share({
+  address,
+  label,
+  className = "h-11 rounded-md border border-foreground/25 px-3 text-sm font-medium",
+  children,
+}: {
+  address: string;
+  /** What screen readers call the button, if its contents don't say what it does. */
+  label?: string;
+  className?: string;
+  /** What the button looks like, if not "Share" and the room's code. */
+  children?: React.ReactNode;
+}) {
   const room = useRoom();
   const pathname = usePathname();
   const url = `${address}/r/${room}`;
@@ -45,13 +57,18 @@ export function Share({ address }: { address: string }) {
   return (
     <>
       <button
+        aria-label={label}
         onClick={() => {
           setCopied(false);
           dialog.current?.showModal();
         }}
-        className="h-11 cursor-pointer rounded-md border border-foreground/25 px-3 text-sm font-medium"
+        className={`cursor-pointer ${className}`}
       >
-        Share <span className="font-mono">{room}</span>
+        {children ?? (
+          <>
+            Share <span className="font-mono">{room}</span>
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}
