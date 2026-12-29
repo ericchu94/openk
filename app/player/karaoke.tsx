@@ -5,10 +5,13 @@ import type { LyricLine, Lyrics, LyricWord } from "@/lib/lyrics";
 
 export function Karaoke({
   id,
+  matched,
   position,
   onSeek,
 }: {
   id: string;
+  /** Whether to show the lyrics chosen by how well they fit the vocals. */
+  matched: boolean;
   position: number;
   onSeek: (seconds: number) => void;
 }) {
@@ -19,7 +22,7 @@ export function Karaoke({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/tracks/${id}/lyrics`, {
+    fetch(`/api/tracks/${id}/lyrics${matched ? "?matched" : ""}`, {
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -32,7 +35,7 @@ export function Karaoke({
         if (!controller.signal.aborted) setMessage(e.message);
       });
     return () => controller.abort();
-  }, [id]);
+  }, [id, matched]);
 
   const active = lyrics
     ? lyrics.lines.findLastIndex((line) => line.start <= position)

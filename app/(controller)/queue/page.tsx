@@ -27,6 +27,7 @@ export default function QueuePage() {
         <p className="text-foreground/70">Nothing playing. Search for a song to start.</p>
       )}
       <Mixer levels={state.levels} />
+      <MatchLyrics on={state.matchLyrics} />
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Up next</h2>
         {upcoming.length === 0 ? (
@@ -116,6 +117,26 @@ function Mixer({ levels }: { levels: QueueState["levels"] }) {
         </div>
       ))}
     </section>
+  );
+}
+
+function MatchLyrics({ on }: { on: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4">
+      <span>
+        <span className="block font-medium">Match lyrics to the vocals</span>
+        <span className="block text-sm text-foreground/70">
+          Uses the lyrics timed closest to the singing. Turn off if a song gets worse.
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={on}
+        onChange={(e) => send({ type: "matchLyrics", on: e.target.checked })}
+        className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/25 transition-colors before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-background before:transition-transform checked:bg-foreground checked:before:translate-x-5"
+      />
+    </label>
   );
 }
 

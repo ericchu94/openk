@@ -123,11 +123,13 @@ export async function measureGains(
   return { instrumental: gainA / max, vocals: gainB / max };
 }
 
+export const SAMPLE_RATE = 8000;
+
 /** Low-rate mono samples: plenty for comparing levels, and small enough for long songs. */
-async function readSamples(file: string) {
+export async function readSamples(file: string) {
   const { stdout } = await run(
     "ffmpeg",
-    ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+    ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "f32le", "-"],
     { encoding: "buffer", maxBuffer: 2 ** 30 },
   );
   return new Float32Array(

@@ -1,6 +1,9 @@
+import { stat } from "node:fs/promises";
 import { parse } from "yaml";
 import { readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
+import { matchToVocals, shiftLyrics, type Match } from "./lyric-match";
+import { stemFile } from "./stems";
 import { simplify } from "./text";
 
 const API = "https://lrclib.net/api";
@@ -27,14 +30,41 @@ export async function getLyrics(track: Track): Promise<Lyrics | null> {
   const saved = await readJson<Lyrics>(file);
   if (saved) return saved;
 
-  const entry = await findEntry(track);
-  const lyrics = entry && parseEntry(entry);
+  const [lyrics] = await findLyrics(track);
   if (!lyrics) return null;
   await writeJson(file, lyrics);
   return lyrics;
 }
 
-async function findEntry({ title, artist, album, duration }: Track) {
+/**
+ * Like getLyrics, but compares everything LRCLIB has for the song with the separated
+ * vocals, and uses whichever is timed best. Saved separately, so either can be shown.
+ */
+export async function getMatchedLyrics(track: Track): Promise<Lyrics | null> {
+  const file = trackFile(track.id, "lyrics-matched.json");
+  const saved = await readJson<Lyrics & { match: Match }>(file);
+  if (saved) return saved;
+
+  const vocals = stemFile(track.id, "vocals");
+  if (!(await stat(vocals).catch(() => null))) return getLyrics(track);
+  const candidates = await findLyrics(track).catch(async (error) => {
+    // LRCLIB is down or busy. Show what we have, and try matching again next time.
+    const unmatched = await getLyrics(track);
+    if (!unmatched) throw error;
+    console.warn("Couldn't match lyrics to the vocals.", error);
+    return null;
+  });
+  if (!candidates) return getLyrics(track);
+  if (candidates.length === 0) return null;
+  const match = await matchToVocals(candidates, vocals);
+  const lyrics = shiftLyrics(candidates[match.index], match.shift);
+  await writeJson(file, { ...lyrics, match });
+  return lyrics;
+}
+
+/** Everything LRCLIB has that could be this song, best match by name and length first. */
+async function findLyrics({ title, artist, album, duration }: Track) {
+  const entries: Entry[] = [];
   if (album) {
     const exact = await query<Entry>("get", {
       track_name: title,
@@ -42,18 +72,25 @@ async function findEntry({ title, artist, album, duration }: Track) {
       album_name: album,
       duration: String(Math.round(duration)),
     });
-    if (exact?.syncedLyrics) return exact;
+    if (exact?.syncedLyrics) entries.push(exact);
   }
-
   for (const name of artistNames(artist)) {
     const results = await query<Entry[]>("search", {
       track_name: title,
       artist_name: name,
     });
-    const best = bestMatch(results ?? [], title, duration);
-    if (best) return best;
+    const usable = rankEntries(results ?? [], title, duration);
+    entries.push(...usable);
+    if (usable.length > 0) break;
   }
-  return null;
+
+  // Many entries are copies of each other.
+  const unique = new Map<string, Lyrics>();
+  for (const lyrics of entries.map(parseEntry)) {
+    const key = JSON.stringify(lyrics?.lines);
+    if (lyrics && !unique.has(key)) unique.set(key, lyrics);
+  }
+  return [...unique.values()];
 }
 
 /**
@@ -77,7 +114,7 @@ const NAME_IN_ONE_SCRIPT = new RegExp(
 );
 
 /** Only entries of about our length, preferring the same title, then word timing. */
-function bestMatch(entries: Entry[], title: string, duration: number) {
+function rankEntries(entries: Entry[], title: string, duration: number) {
   const difference = (entry: Entry) => Math.abs(entry.duration - duration);
   const otherTitle = (entry: Entry) =>
     Number(simplify(entry.trackName) !== simplify(title));
@@ -88,7 +125,7 @@ function bestMatch(entries: Entry[], title: string, duration: number) {
         otherTitle(a) - otherTitle(b) ||
         Number(b.hasWordSync ?? false) - Number(a.hasWordSync ?? false) ||
         difference(a) - difference(b),
-    )[0];
+    );
 }
 
 async function query<T>(endpoint: string, params: Record<string, string>) {

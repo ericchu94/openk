@@ -50,6 +50,9 @@ Anyone on the network can control the queue. There is no login.
 - `data/cache/`: copies of what sources returned. Safe to delete.
 
 Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and length.
+With **Match lyrics to the vocals** on (on the queue page), the app compares every version
+it finds with the separated vocals and uses the one timed best. Both are saved, as
+`lyrics.json` and `lyrics-matched.json`.
 
 The first run downloads the model (64 MB) into `models/`. To try another model,
 change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.

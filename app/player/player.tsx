@@ -62,6 +62,7 @@ export function Player({ controllerUrl }: { controllerUrl: string }) {
             startAt={state.position}
             seek={state.seek}
             levels={state.levels}
+            matchLyrics={state.matchLyrics}
           />
         ) : (
           <Preparing entry={current} />
@@ -160,6 +161,7 @@ function NowPlaying({
   startAt,
   seek,
   levels,
+  matchLyrics,
 }: {
   entry: Entry;
   context: AudioContext;
@@ -168,6 +170,7 @@ function NowPlaying({
   startAt: number;
   seek: { id: number; position: number };
   levels: Record<(typeof STEMS)[number], number>;
+  matchLyrics: boolean;
 }) {
   const { key, trackId, stems } = entry;
   const [player, setPlayer] = useState<StemPlayer | null>(null);
@@ -258,7 +261,14 @@ function NowPlaying({
           {error}
         </p>
       ) : (
-        trackId && <Karaoke id={trackId} position={position} onSeek={seekTo} />
+        trackId && (
+          <Karaoke
+            id={trackId}
+            matched={matchLyrics}
+            position={position}
+            onSeek={seekTo}
+          />
+        )
       )}
       <div className="mx-8 h-1 overflow-hidden rounded-full bg-white/20">
         <div

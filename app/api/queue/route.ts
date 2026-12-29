@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 }
 
 function parseCommand(body: Record<string, unknown> | null): Command | null {
-  const { type, source, songId, key, stem, position, value } = body ?? {};
+  const { type, source, songId, key, stem, position, value, on } = body ?? {};
   const isNumber = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
   switch (type) {
     case "add":
@@ -66,6 +66,8 @@ function parseCommand(body: Record<string, unknown> | null): Command | null {
       return isNumber(position) ? { type, position: Math.max(0, position) } : null;
     case "position":
       return typeof key === "string" && isNumber(position) ? { type, key, position } : null;
+    case "matchLyrics":
+      return typeof on === "boolean" ? { type, on } : null;
     case "level":
       return (stem === "instrumental" || stem === "vocals") && isNumber(value)
         ? { type, stem, value: Math.min(100, Math.max(0, value)) }

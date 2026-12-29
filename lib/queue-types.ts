@@ -33,6 +33,8 @@ export type QueueState = {
   seek: { id: number; position: number };
   /** Fader positions, 0 to 100. */
   levels: Record<Stem, number>;
+  /** Whether to choose lyrics by how well they fit the vocals. */
+  matchLyrics: boolean;
 };
 
 export type Command =
@@ -41,6 +43,7 @@ export type Command =
   | { type: "play" | "pause" | "skip" }
   | { type: "seek"; position: number }
   | { type: "level"; stem: Stem; value: number }
+  | { type: "matchLyrics"; on: boolean }
   /** Sent by the player. The key stops a late message from affecting the next song. */
   | { type: "position"; key: string; position: number }
   | { type: "ended"; key: string };

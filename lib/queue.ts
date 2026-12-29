@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DATA, inDir, readJson, writeJson } from "./files";
 import { addTrack, getTrack } from "./library";
-import { getLyrics } from "./lyrics";
+import { getLyrics, getMatchedLyrics } from "./lyrics";
 import { LIBRARY, type Command, type Entry, type QueueState } from "./queue-types";
 import { getSource } from "./sources";
 import { ensureStems } from "./stems";
@@ -23,19 +23,17 @@ class Queue {
 
   static async load() {
     const saved = await readJson<QueueState>(FILE);
-    const queue = new Queue(
-      saved
-        ? { ...saved, players: 0 }
-        : {
-            players: 0,
-            current: null,
-            upcoming: [],
-            playing: false,
-            position: 0,
-            seek: { id: 0, position: 0 },
-            levels: { instrumental: 100, vocals: 0 },
-          },
-    );
+    const queue = new Queue({
+      current: null,
+      upcoming: [],
+      playing: false,
+      position: 0,
+      seek: { id: 0, position: 0 },
+      levels: { instrumental: 100, vocals: 0 },
+      matchLyrics: true,
+      ...saved,
+      players: 0,
+    });
     // Anything that was underway when the server stopped has to start again.
     for (const entry of queue.entries()) {
       if (entry.status !== "ready" && entry.status !== "error") entry.status = "waiting";
@@ -101,6 +99,9 @@ class Queue {
         break;
       case "level":
         state.levels[command.stem] = command.value;
+        break;
+      case "matchLyrics":
+        state.matchLyrics = command.on;
         break;
       case "position":
         if (state.current?.key !== command.key) return;
@@ -178,7 +179,8 @@ class Queue {
         this.notify();
       });
       // Fetch these now so they're saved by the time the song plays. It can play without.
-      await getLyrics(track).catch((error) => console.warn("No lyrics yet.", error));
+      const lyrics = this.state.matchLyrics ? getMatchedLyrics : getLyrics;
+      await lyrics(track).catch((error) => console.warn("No lyrics yet.", error));
       update({ status: "ready", progress: 1, trackId, stems });
     } catch (error) {
       console.error(`Couldn't prepare ${entry.title}.`, error);
