@@ -4,7 +4,7 @@ import { copyFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { cachedImage, cachedJson, hashId, inDir, SONGS } from "../files";
-import { filterLibrary } from "../text";
+import { filterLibrary } from "../filter-library";
 import type { Source, SourceAlbum, SourceArtist, SourceTrack } from "./types";
 
 const run = promisify(execFile);

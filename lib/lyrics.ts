@@ -4,7 +4,7 @@ import { readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
 import { matchToVocals, shiftLyrics, type Match } from "./lyric-match";
 import { stemFile } from "./stems";
-import { simplify } from "./text";
+import { simplify, versionOf } from "./text";
 
 const API = "https://lrclib.net/api";
 /** How far a lyric entry's length may be from ours before it's likely another version. */
@@ -120,6 +120,8 @@ function rankEntries(entries: Entry[], title: string, duration: number) {
     Number(simplify(entry.trackName) !== simplify(title));
   return entries
     .filter((e) => e.syncedLyrics && difference(e) <= MAX_LENGTH_DIFFERENCE)
+    // Matching compares timing, which can't tell a translated version from the original.
+    .filter((e) => versionOf(e.trackName) === versionOf(title))
     .sort(
       (a, b) =>
         otherTitle(a) - otherTitle(b) ||

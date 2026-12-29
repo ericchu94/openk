@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { findInLibrary, type Track } from "@/lib/library";
+import { getLocalizer } from "@/lib/names";
 import type { SourceAlbum, SourceArtist, SourceTrack } from "@/lib/sources/types";
 import { Cover } from "../cover";
 import { SongRow } from "./song-row";
@@ -9,7 +10,7 @@ type SourceInfo = { id: string; canDownload: boolean };
 const imageUrl = (source: SourceInfo, image: string | null) =>
   image && `/api/image/${source.id}/${image}`;
 
-export function Songs({
+export async function Songs({
   source,
   songs,
   library,
@@ -20,14 +21,13 @@ export function Songs({
   library: Track[];
   linkToAlbum?: boolean;
 }) {
+  const local = await getLocalizer();
   return (
     <ul className="-mx-2">
       {songs.map((song) => (
         <SongRow
           key={song.id}
-          title={song.title}
-          artist={song.artist}
-          album={song.album}
+          {...pickNames(local.song(song))}
           duration={song.duration}
           image={imageUrl(source, song.image)}
           inLibrary={findInLibrary(library, source.id, song) !== null}
@@ -41,14 +41,26 @@ export function Songs({
   );
 }
 
+const pickNames = ({ title, artist, album }: SourceTrack) => ({ title, artist, album });
+
 const GRID = "grid grid-cols-2 gap-4 sm:grid-cols-4";
 
-export function Albums({ source, albums }: { source: SourceInfo; albums: SourceAlbum[] }) {
+export async function Albums({
+  source,
+  albums,
+}: {
+  source: SourceInfo;
+  albums: SourceAlbum[];
+}) {
+  const local = await getLocalizer();
   return (
     <ul className={GRID}>
-      {albums.map((album) => (
+      {albums.map(local.album).map((album) => (
         <li key={album.id}>
-          <Link href={`/browse/${source.id}/album/${album.id}`} className="group block space-y-2">
+          <Link
+            href={`/browse/${source.id}/album/${album.id}`}
+            className="group block space-y-2"
+          >
             <Cover
               src={imageUrl(source, album.image)}
               name={album.title}
@@ -69,16 +81,17 @@ export function Albums({ source, albums }: { source: SourceInfo; albums: SourceA
   );
 }
 
-export function Artists({
+export async function Artists({
   source,
   artists,
 }: {
   source: SourceInfo;
   artists: SourceArtist[];
 }) {
+  const local = await getLocalizer();
   return (
     <ul className={GRID}>
-      {artists.map((artist) => (
+      {artists.map(local.artist).map((artist) => (
         <li key={artist.id}>
           <Link
             href={`/browse/${source.id}/artist/${artist.id}`}
@@ -99,7 +112,13 @@ export function Artists({
   );
 }
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">{title}</h2>

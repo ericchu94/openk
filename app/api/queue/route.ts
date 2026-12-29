@@ -1,9 +1,12 @@
+import { connection } from "next/server";
+import { getLocalizer } from "@/lib/names";
 import { getQueue } from "@/lib/queue";
 import type { Command, QueueState } from "@/lib/queue-types";
 
 /** Streams the whole queue state now and after every change. */
 export async function GET(request: Request) {
-  const queue = await getQueue();
+  await connection(); // Without this, building the app would load the real queue.
+  const [queue, local] = await Promise.all([getQueue(), getLocalizer()]);
   const encoder = new TextEncoder();
   let stop = () => {};
 
@@ -11,7 +14,13 @@ export async function GET(request: Request) {
     start(controller) {
       const send = (text: string) => controller.enqueue(encoder.encode(text));
       const unsubscribe = queue.subscribe((state: QueueState) =>
-        send(`data: ${JSON.stringify(state)}\n\n`),
+        send(
+          `data: ${JSON.stringify({
+            ...state,
+            current: state.current && local.song(state.current),
+            upcoming: state.upcoming.map(local.song),
+          })}\n\n`,
+        ),
       );
       // Keeps the connection from being closed when nothing is happening.
       const heartbeat = setInterval(() => send(": still here\n\n"), 20_000);
@@ -47,7 +56,8 @@ export async function POST(request: Request) {
 
 function parseCommand(body: Record<string, unknown> | null): Command | null {
   const { type, source, songId, key, stem, position, value, on } = body ?? {};
-  const isNumber = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+  const isNumber = (n: unknown): n is number =>
+    typeof n === "number" && Number.isFinite(n);
   switch (type) {
     case "add":
       return typeof source === "string" && typeof songId === "string"
@@ -66,7 +76,9 @@ function parseCommand(body: Record<string, unknown> | null): Command | null {
     case "seek":
       return isNumber(position) ? { type, position: Math.max(0, position) } : null;
     case "position":
-      return typeof key === "string" && isNumber(position) ? { type, key, position } : null;
+      return typeof key === "string" && isNumber(position)
+        ? { type, key, position }
+        : null;
     case "matchLyrics":
       return typeof on === "boolean" ? { type, on } : null;
     case "level":

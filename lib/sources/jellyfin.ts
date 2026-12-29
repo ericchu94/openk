@@ -3,7 +3,8 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { cachedImage, cachedJson, inDir } from "../files";
-import { filterLibrary } from "../text";
+import { learnNames } from "../names";
+import { filterLibrary } from "../filter-library";
 import type { Source, SourceAlbum, SourceArtist, SourceTrack } from "./types";
 
 /** How old a saved response can be before checking Jellyfin for changes. */
@@ -25,6 +26,7 @@ type Item = {
   ProductionYear?: number;
   RunTimeTicks?: number;
   Container?: string;
+  ProviderIds?: { MusicBrainzAlbum?: string };
 };
 
 const isId = (id: string) => /^[0-9a-f]{32}$/i.test(id);
@@ -94,9 +96,15 @@ export function createJellyfin(url?: string, apiKey?: string): Source | null {
   async function everything(allArtists: Promise<Item[]>) {
     const [tracks, albums, artists] = await Promise.all([
       find("Audio", { sortBy }),
-      find("MusicAlbum", { sortBy }),
+      find("MusicAlbum", { sortBy, fields: "ProviderIds" }),
       allArtists,
     ]);
+    const releases = albums.flatMap(({ Name, ProviderIds }) =>
+      ProviderIds?.MusicBrainzAlbum
+        ? { release: ProviderIds.MusicBrainzAlbum, title: Name }
+        : [],
+    );
+    learnNames(releases).catch((error) => console.warn("Couldn't save names.", error));
     return {
       tracks: tracks.map(toTrack),
       albums: albums.map(toAlbum),

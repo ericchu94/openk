@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { PlayedSong } from "@/lib/queue-types";
 
 /** Songs already played, oldest first. Loads again whenever `version` changes. */
-export function useHistory(version: number): PlayedSong[] {
+export function useHistory(version: string): PlayedSong[] {
   const [songs, setSongs] = useState<PlayedSong[]>([]);
 
   useEffect(() => {

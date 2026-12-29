@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { getQueue } from "@/lib/queue";
 
 /** A player keeps this open while it can play sound, so controllers know there is one. */
 export async function GET(request: Request) {
+  await connection(); // Without this, building the app would load the real queue.
   const queue = await getQueue();
   let stop = () => {};
   const stream = new ReadableStream({

@@ -16,8 +16,9 @@ export function Timeline({
   current,
   upcoming,
   historyVersion,
-}: Pick<QueueState, "current" | "upcoming" | "historyVersion">) {
-  const played = useHistory(historyVersion);
+  libraryVersion,
+}: Pick<QueueState, "current" | "upcoming" | "historyVersion" | "libraryVersion">) {
+  const played = useHistory(`${historyVersion} ${libraryVersion}`);
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? played : played.slice(-RECENT);
 

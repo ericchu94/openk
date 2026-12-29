@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { notFound } from "next/navigation";
 import { listTracks } from "@/lib/library";
+import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
 import { Cover } from "@/app/cover";
 import { Songs } from "@/app/(controller)/results";
@@ -22,7 +23,8 @@ async function Content({ params }: Pick<Props, "params">) {
   const [found, library] = await Promise.all([source?.album(id), listTracks()]);
   if (!source || !found) notFound();
   const info = { id: source.id, canDownload: Boolean(source.download) };
-  const { album, tracks } = found;
+  const { tracks } = found;
+  const album = (await getLocalizer()).album(found.album);
 
   return (
     <>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Albums, Artists, Songs } from "@/app/(controller)/results";
 import { listTracks } from "@/lib/library";
+import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
 
 type Props = PageProps<"/browse/[source]">;
@@ -28,13 +29,21 @@ async function Content({ params, searchParams }: Props) {
   if (!source?.library) notFound();
   const tab = TABS.find(({ id }) => id === show) ?? TABS[0];
 
-  const [all, downloaded] = await Promise.all([
+  const [all, downloaded, local] = await Promise.all([
     source.library().catch((error) => {
       console.error(`Loading the ${source.name} library failed.`, error);
       return null;
     }),
     listTracks(),
+    getLocalizer(),
   ]);
+  /** By the name that is shown, which can be a translation. "The" doesn't count. */
+  function sorted<T>(items: T[], name: (item: T) => string) {
+    return items
+      .map((item) => ({ item, name: name(item).replace(/^(the|an?) /i, "") }))
+      .sort((a, b) => local.compare(a.name, b.name))
+      .map(({ item }) => item);
+  }
   const info = { id: source.id, canDownload: Boolean(source.download) };
 
   return (
@@ -64,11 +73,21 @@ async function Content({ params, searchParams }: Props) {
           {all[tab.id].length === 0 ? (
             <p className="text-foreground/70">Nothing here yet.</p>
           ) : tab.id === "albums" ? (
-            <Albums source={info} albums={all.albums} />
+            <Albums
+              source={info}
+              albums={sorted(all.albums, (album) => local.album(album).title)}
+            />
           ) : tab.id === "artists" ? (
-            <Artists source={info} artists={all.artists} />
+            <Artists
+              source={info}
+              artists={sorted(all.artists, (artist) => local.artist(artist).name)}
+            />
           ) : (
-            <Songs source={info} songs={all.tracks} library={downloaded} />
+            <Songs
+              source={info}
+              songs={sorted(all.tracks, (song) => local.song(song).title)}
+              library={downloaded}
+            />
           )}
         </>
       )}

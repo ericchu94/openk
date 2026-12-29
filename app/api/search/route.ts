@@ -1,4 +1,5 @@
 import { findInLibrary, listTracks } from "@/lib/library";
+import { getLocalizer } from "@/lib/names";
 import { searchAll } from "@/lib/sources";
 import type { SourceAlbum, SourceArtist, SourceTrack } from "@/lib/sources/types";
 
@@ -19,14 +20,18 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   if (!query) return Response.json([] satisfies Suggestions);
 
-  const [library, searches] = await Promise.all([listTracks(), searchAll(query)]);
+  const [library, searches, local] = await Promise.all([
+    listTracks(),
+    searchAll(query),
+    getLocalizer(),
+  ]);
   const suggestions: Suggestions = searches.map(({ source, results }) => ({
     source,
     failed: results === null,
-    artists: results?.artists.slice(0, MAX_ARTISTS) ?? [],
-    albums: results?.albums.slice(0, MAX_ALBUMS) ?? [],
+    artists: results?.artists.slice(0, MAX_ARTISTS).map(local.artist) ?? [],
+    albums: results?.albums.slice(0, MAX_ALBUMS).map(local.album) ?? [],
     songs: (results?.tracks.slice(0, MAX_SONGS) ?? []).map((song) => ({
-      ...song,
+      ...local.song(song),
       inLibrary: findInLibrary(library, source.id, song) !== null,
     })),
   }));

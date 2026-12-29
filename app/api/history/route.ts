@@ -1,8 +1,8 @@
-import { connection } from "next/server";
 import { getHistory } from "@/lib/history";
+import { getLocalizer } from "@/lib/names";
 
 /** Songs that have been played, newest first. */
 export async function GET() {
-  await connection();
-  return Response.json(await getHistory());
+  const [history, local] = await Promise.all([getHistory(), getLocalizer()]);
+  return Response.json(history.map(local.song));
 }
