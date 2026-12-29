@@ -16,6 +16,8 @@ export type Entry = {
   /** Set once the song is ready. */
   trackId: string | null;
   stems: StemsResult | null;
+  /** When it was last played, if "previous" brought it back from the history. */
+  playedAt?: string;
 };
 
 /** A song in the history. `playedAt` is when it finished or was skipped. */

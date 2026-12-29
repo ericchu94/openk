@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { onMusicChanged } from "./changes";
 import { DATA, inDir, readJson, writeJson } from "./files";
 import { addToHistory, getHistory, removeFromHistory } from "./history";
-import { addTrack, getTrack } from "./library";
+import { addTrack, findInLibrary, getTrack, listTracks } from "./library";
 import { getLyrics, getMatchedLyrics } from "./lyrics";
 import type { Command, Entry, QueueState } from "./queue-types";
 import { getSource } from "./sources";
-import { ensureStems } from "./stems";
+import { ensureStems, getStems } from "./stems";
 
 const FILE = inDir(DATA, "queue.json");
 
@@ -24,6 +24,7 @@ class Queue {
   private preparing = false;
   private reload: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<unknown> = Promise.resolve();
+  private goingBack: Promise<void> = Promise.resolve();
 
   private constructor(private state: QueueState) {}
 
@@ -86,9 +87,12 @@ class Queue {
       case "add":
         await this.add(command.source, command.songId);
         break;
-      case "remove":
-        state.upcoming = state.upcoming.filter((e) => e.key !== command.key);
+      case "remove": {
+        const entry = state.upcoming.find((e) => e.key === command.key);
+        state.upcoming = state.upcoming.filter((e) => e !== entry);
+        if (entry?.playedAt) this.remember(entry, entry.playedAt);
         break;
+      }
       case "playNext": {
         const entry = state.upcoming.find((e) => e.key === command.key);
         if (entry) {
@@ -109,7 +113,9 @@ class Queue {
         this.next();
         break;
       case "previous":
-        await this.previous();
+        // One at a time, so two quick taps go back two songs.
+        this.goingBack = this.goingBack.catch(() => {}).then(() => this.previous());
+        await this.goingBack;
         break;
       case "ended":
         if (state.current?.key === command.key) this.next();
@@ -148,8 +154,10 @@ class Queue {
 
   private next() {
     const { current, position } = this.state;
-    // Songs skipped before they made a sound don't count as played.
-    if (current && position > 0) this.remember(current);
+    // Songs skipped before they made a sound don't count as played, but ones that came
+    // from the history go back to it.
+    const playedAt = position > 0 ? new Date().toISOString() : current?.playedAt;
+    if (current && playedAt) this.remember(current, playedAt);
     this.state.current = this.state.upcoming.shift() ?? null;
     this.state.position = 0;
     if (!this.state.current) this.state.playing = false;
@@ -170,14 +178,13 @@ class Queue {
     await removeFromHistory(last.key);
     state.historyVersion++;
     if (state.current) state.upcoming.unshift(state.current);
-    state.current = entry;
+    state.current = { ...entry, playedAt: last.playedAt };
     state.position = 0;
     state.playing = true;
   }
 
-  private remember(entry: Entry) {
+  private remember(entry: Entry, playedAt: string) {
     const { key, source, songId, title, artist, album, duration, image } = entry;
-    const playedAt = new Date().toISOString();
     addToHistory({ key, source, songId, title, artist, album, duration, image, playedAt })
       .then(() => {
         this.state.historyVersion++;
@@ -242,21 +249,20 @@ class Queue {
 }
 
 async function createEntry(source: string, songId: string): Promise<Entry> {
-  const base = {
-    key: randomUUID(),
-    source,
-    songId,
-    status: "waiting" as const,
-    progress: 0,
-    trackId: null,
-    stems: null,
-  };
   const song = await getSource(source)?.track(songId);
   if (!song) throw new Error("Song not found");
 
   const { title, artist, album, duration } = song;
   const image = song.image && `/api/image/${source}/${song.image}`;
-  return { ...base, title, artist, album, duration, image };
+  const info = { title, artist, album, duration, image };
+  const base = { key: randomUUID(), source, songId, ...info };
+
+  // Songs prepared earlier can play right away, even while another is being prepared.
+  const track = findInLibrary(await listTracks(), source, song);
+  const stems = track && (await getStems(track.id));
+  return stems
+    ? { ...base, status: "ready", progress: 1, trackId: track.id, stems }
+    : { ...base, status: "waiting", progress: 0, trackId: null, stems: null };
 }
 
 // On globalThis so every route shares one queue, and it survives hot reloads.
