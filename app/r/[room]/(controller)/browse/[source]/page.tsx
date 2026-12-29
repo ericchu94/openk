@@ -1,12 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Albums, Artists, Songs } from "@/app/(controller)/results";
+import { Albums, Artists, Songs } from "@/app/r/[room]/(controller)/results";
 import { listTracks } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
+import { RoomLink } from "@/app/r/[room]/room-link";
 
-type Props = PageProps<"/browse/[source]">;
+type Props = PageProps<"/r/[room]/browse/[source]">;
 
 const TABS = [
   { id: "albums", label: "Albums" },
@@ -58,7 +58,7 @@ async function Content({ params, searchParams }: Props) {
           <nav aria-label="Library" className="flex gap-2">
             {TABS.map(({ id, label }) => (
               // Replaces the page, so Back leaves the library instead of changing tabs.
-              <Link
+              <RoomLink
                 key={id}
                 href={`/browse/${source.id}?show=${id}`}
                 replace
@@ -67,7 +67,7 @@ async function Content({ params, searchParams }: Props) {
                 className="flex h-11 items-center gap-1.5 rounded-md border border-foreground/25 px-3 text-sm font-medium aria-[current]:bg-foreground aria-[current]:text-background"
               >
                 {label} <span className="tabular-nums opacity-70">{all[id].length}</span>
-              </Link>
+              </RoomLink>
             ))}
           </nav>
           {all[tab.id].length === 0 ? (

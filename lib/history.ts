@@ -1,29 +1,34 @@
-import { DATA, inDir, readJson, writeJson } from "./files";
+import { readJson, writeJson } from "./files";
 import type { PlayedSong } from "./queue-types";
 
-const FILE = inDir(DATA, "history.json");
 const MAX_SONGS = 500;
 
-/** Songs that have been played, newest first. */
-export const getHistory = (): Promise<PlayedSong[]> => saving.then(read);
+/** Songs that have been played in a room, newest first. */
+export class History {
+  // One at a time, so two changes together can't overwrite each other.
+  private saving: Promise<unknown> = Promise.resolve();
 
-const read = async () => (await readJson<PlayedSong[]>(FILE)) ?? [];
+  constructor(private file: string) {}
 
-// One at a time, so two changes together can't overwrite each other.
-let saving: Promise<unknown> = Promise.resolve();
+  list = (): Promise<PlayedSong[]> => this.saving.then(() => this.read());
 
-function update(change: (songs: PlayedSong[]) => PlayedSong[]): Promise<void> {
-  const result = saving.then(async () => writeJson(FILE, change(await read())));
-  saving = result.catch(() => {});
-  return result;
+  add = (song: PlayedSong) =>
+    this.update((songs) =>
+      [song, ...songs]
+        .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
+        .slice(0, MAX_SONGS),
+    );
+
+  remove = (key: string) =>
+    this.update((songs) => songs.filter((song) => song.key !== key));
+
+  private read = async () => (await readJson<PlayedSong[]>(this.file)) ?? [];
+
+  private update(change: (songs: PlayedSong[]) => PlayedSong[]): Promise<void> {
+    const result = this.saving.then(async () =>
+      writeJson(this.file, change(await this.read())),
+    );
+    this.saving = result.catch(() => {});
+    return result;
+  }
 }
-
-export const addToHistory = (song: PlayedSong) =>
-  update((songs) =>
-    [song, ...songs]
-      .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
-      .slice(0, MAX_SONGS),
-  );
-
-export const removeFromHistory = (key: string) =>
-  update((songs) => songs.filter((song) => song.key !== key));

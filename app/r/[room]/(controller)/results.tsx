@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { findInLibrary, type Track } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
 import type { SourceAlbum, SourceArtist, SourceTrack } from "@/lib/sources/types";
 import { Cover } from "../cover";
 import { SongRow } from "./song-row";
+import { RoomLink } from "../room-link";
 
 type SourceInfo = { id: string; canDownload: boolean };
 
@@ -57,7 +57,7 @@ export async function Albums({
     <ul className={GRID}>
       {albums.map(local.album).map((album) => (
         <li key={album.id}>
-          <Link
+          <RoomLink
             href={`/browse/${source.id}/album/${album.id}`}
             className="group block space-y-2"
           >
@@ -74,7 +74,7 @@ export async function Albums({
                 {[album.artist, album.year].filter(Boolean).join(" · ")}
               </span>
             </span>
-          </Link>
+          </RoomLink>
         </li>
       ))}
     </ul>
@@ -93,7 +93,7 @@ export async function Artists({
     <ul className={GRID}>
       {artists.map(local.artist).map((artist) => (
         <li key={artist.id}>
-          <Link
+          <RoomLink
             href={`/browse/${source.id}/artist/${artist.id}`}
             className="group block space-y-2 text-center"
           >
@@ -105,7 +105,7 @@ export async function Artists({
             <span className="block truncate text-sm font-medium group-hover:underline">
               {artist.name}
             </span>
-          </Link>
+          </RoomLink>
         </li>
       ))}
     </ul>

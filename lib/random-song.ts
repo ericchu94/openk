@@ -1,5 +1,5 @@
-import { getHistory } from "./history";
 import { listTracks } from "./library";
+import type { PlayedSong } from "./queue-types";
 import { getSources } from "./sources";
 import { getStems } from "./stems";
 import { simplify, versionOf } from "./text";
@@ -48,7 +48,7 @@ async function preparedSongs(): Promise<Song[]> {
 /** Picks a song to sing that isn't in `avoid` and, if possible, wasn't played recently. */
 export async function pickRandomSong(
   avoid: Pick<Song, "title" | "artist">[],
-  { onlyPrepared = false } = {},
+  { history, onlyPrepared }: { history: PlayedSong[]; onlyPrepared: boolean },
 ): Promise<Song | null> {
   const all = onlyPrepared
     ? []
@@ -59,7 +59,7 @@ export async function pickRandomSong(
   const songs = all.length > 0 ? all : await preparedSongs();
 
   const avoided = new Set(avoid.map(nameOf));
-  const recent = new Set((await getHistory()).slice(0, RECENT).map(nameOf));
+  const recent = new Set(history.slice(0, RECENT).map(nameOf));
   const suitable = songs.filter(
     (song) =>
       !avoided.has(nameOf(song)) &&

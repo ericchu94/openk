@@ -1,12 +1,16 @@
 import { connection } from "next/server";
 import { getLocalizer } from "@/lib/names";
-import { getQueue } from "@/lib/queue";
 import type { Command, QueueState } from "@/lib/queue-types";
+import { getRoom, noSuchRoom } from "@/lib/rooms";
 
-/** Streams the whole queue state now and after every change. */
-export async function GET(request: Request) {
-  await connection(); // Without this, building the app would load the real queue.
-  const [queue, local] = await Promise.all([getQueue(), getLocalizer()]);
+type Context = { params: Promise<{ room: string }> };
+
+/** Streams a room's whole queue state now and after every change. */
+export async function GET(request: Request, { params }: Context) {
+  await connection(); // Without this, building the app would load real rooms.
+  const { room } = await params;
+  const [queue, local] = await Promise.all([getRoom(room), getLocalizer()]);
+  if (!queue) return noSuchRoom();
   const encoder = new TextEncoder();
   let stop = () => {};
 
@@ -42,11 +46,13 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
+export async function POST(request: Request, { params }: Context) {
+  const queue = await getRoom((await params).room);
+  if (!queue) return noSuchRoom();
   const command = parseCommand(await request.json().catch(() => null));
   if (!command) return Response.json({ error: "Unknown command" }, { status: 400 });
   try {
-    await (await getQueue()).run(command);
+    await queue.run(command);
     return Response.json({ ok: true });
   } catch (error) {
     console.error(error);

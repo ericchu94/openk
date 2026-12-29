@@ -6,22 +6,25 @@ import type { Entry } from "@/lib/queue-types";
 import { STEMS, StemPlayer } from "@/lib/stem-player";
 import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
-import { send, useQueue } from "../use-queue";
+import { useQueue, useRoom, useSend } from "../use-queue";
+import { QrCode } from "../qr-code";
 import { Karaoke } from "./karaoke";
 
 const REPORT_EVERY_MS = 1000;
 
 /** The big screen. It plays the sound; everything is controlled through the queue. */
-export function Player({ controllerUrl }: { controllerUrl: string }) {
+export function Player({ address }: { address: string }) {
+  const room = useRoom();
+  const url = `${address}/r/${room}`;
   const { state, connected } = useQueue();
   const [context, setContext] = useState<AudioContext | null>(null);
   const [panel, setPanel] = useState<"unopened" | "open" | "closed">("unopened");
 
   useEffect(() => {
     if (!context) return;
-    const presence = new EventSource("/api/queue/player");
+    const presence = new EventSource(`/api/rooms/${room}/player`);
     return () => presence.close();
-  }, [context]);
+  }, [context, room]);
 
   if (!context) {
     // Browsers only allow sound after a click on the page.
@@ -50,8 +53,9 @@ export function Player({ controllerUrl }: { controllerUrl: string }) {
           <div className="m-auto space-y-4 px-6 text-center">
             <h1 className="text-6xl font-semibold tracking-tight">openk</h1>
             <p className="text-2xl text-white/80">
-              {state ? "Pick a song on your phone" : "Connecting…"}
+              {state ? "Scan to pick a song on your phone" : "Connecting…"}
             </p>
+            <QrCode url={url} className="mx-auto size-64" />
           </div>
         ) : current.status === "ready" ? (
           <NowPlaying
@@ -77,7 +81,19 @@ export function Player({ controllerUrl }: { controllerUrl: string }) {
             )}
           </p>
           <div className="flex shrink-0 items-center gap-6">
-            <p>{connected ? `Add songs at ${controllerUrl}` : "Reconnecting…"}</p>
+            {connected ? (
+              <>
+                <p className="text-right">
+                  Room <span className="font-mono text-white">{room}</span>
+                  <span className="block text-base">
+                    {address.replace(/^https?:\/\//, "")}
+                  </span>
+                </p>
+                {current && <QrCode url={url} className="size-20" />}
+              </>
+            ) : (
+              <p>Reconnecting…</p>
+            )}
             <button
               aria-expanded={panel === "open"}
               onClick={() => setPanel(panel === "open" ? "closed" : "open")}
@@ -92,7 +108,7 @@ export function Player({ controllerUrl }: { controllerUrl: string }) {
         interrupting the music. Once opened it stays loaded, to keep its place. */}
       {panel !== "unopened" && (
         <iframe
-          src="/"
+          src={`/r/${room}`}
           title="Songs and queue"
           className={`w-105 max-w-[50vw] shrink-0 border-l border-white/20 bg-background ${panel === "open" ? "" : "hidden"}`}
         />
@@ -172,6 +188,7 @@ function NowPlaying({
   levels: Record<(typeof STEMS)[number], number>;
   matchLyrics: boolean;
 }) {
+  const send = useSend();
   const { key, trackId, stems } = entry;
   const [player, setPlayer] = useState<StemPlayer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -241,11 +258,12 @@ function NowPlaying({
       cancelAnimationFrame(frame);
       if (player.playing) player.pause();
     };
-  }, [player, playing, key]);
+  }, [player, playing, key, send]);
 
-  const seekTo = useCallback((seconds: number) => {
-    void send({ type: "seek", position: seconds });
-  }, []);
+  const seekTo = useCallback(
+    (seconds: number) => void send({ type: "seek", position: seconds }),
+    [send],
+  );
 
   return (
     <>

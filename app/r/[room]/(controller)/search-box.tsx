@@ -1,13 +1,13 @@
 "use client";
 
 import Form from "next/form";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Suggestions } from "../api/search/route";
+import type { Suggestions } from "@/app/api/search/route";
 import { Cover } from "../cover";
-import { useQueue } from "../use-queue";
+import { useQueue, useRoom } from "../use-queue";
 import { SongRow } from "./song-row";
+import { RoomLink } from "../room-link";
 
 const TYPING_PAUSE_MS = 120;
 
@@ -27,6 +27,7 @@ function Search({ submitted }: { submitted: string }) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const query = text.trim();
+  const room = useRoom();
   const musicVersion = useQueue().state?.libraryVersion;
 
   useEffect(() => {
@@ -69,8 +70,7 @@ function Search({ submitted }: { submitted: string }) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const items = [
       input.current,
-      ...(box.current?.querySelectorAll<HTMLElement>("[data-result]") ??
-        []),
+      ...(box.current?.querySelectorAll<HTMLElement>("[data-result]") ?? []),
     ];
     const step = e.key === "ArrowDown" ? 1 : -1;
     const next = items[items.indexOf(document.activeElement as HTMLElement) + step];
@@ -81,7 +81,12 @@ function Search({ submitted }: { submitted: string }) {
 
   return (
     <div ref={box} className="relative" onKeyDown={onKeyDown}>
-      <Form action="/" role="search" className="flex gap-2" onSubmit={() => setOpen(false)}>
+      <Form
+        action={`/r/${room}`}
+        role="search"
+        className="flex gap-2"
+        onSubmit={() => setOpen(false)}
+      >
         <input
           ref={input}
           type="search"
@@ -121,13 +126,7 @@ function Search({ submitted }: { submitted: string }) {
   );
 }
 
-function Results({
-  suggestions,
-  query,
-}: {
-  suggestions: Suggestions;
-  query: string;
-}) {
+function Results({ suggestions, query }: { suggestions: Suggestions; query: string }) {
   const shown = suggestions.filter(
     (s) => s.failed || s.artists.length + s.albums.length + s.songs.length > 0,
   );
@@ -184,7 +183,7 @@ function LinkRow({
   detail,
   round = false,
 }: {
-  href: string;
+  href: `/${string}`;
   image: string | null;
   title: string;
   detail: string;
@@ -192,7 +191,7 @@ function LinkRow({
 }) {
   return (
     <li>
-      <Link
+      <RoomLink
         href={href}
         data-result
         className="flex items-center gap-3 rounded-md p-2 hover:bg-foreground/5"
@@ -206,7 +205,7 @@ function LinkRow({
           <span className="block truncate font-medium">{title}</span>
           <span className="block truncate text-sm text-foreground/70">{detail}</span>
         </span>
-      </Link>
+      </RoomLink>
     </li>
   );
 }

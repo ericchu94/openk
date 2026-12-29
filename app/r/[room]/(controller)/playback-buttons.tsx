@@ -1,6 +1,6 @@
 "use client";
 
-import { send } from "../use-queue";
+import { useSend } from "../use-queue";
 
 const ICONS = {
   play: "M8 5v14l11-7z",
@@ -26,6 +26,7 @@ export function PlayPauseButton({
   playing: boolean;
   className: string;
 }) {
+  const send = useSend();
   const action = playing ? "pause" : "play";
   return (
     <button
@@ -39,6 +40,7 @@ export function PlayPauseButton({
 }
 
 export function PlaybackButtons({ playing }: { playing: boolean }) {
+  const send = useSend();
   return (
     <div className="flex items-center justify-center gap-6">
       <button

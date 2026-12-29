@@ -1,10 +1,12 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { getAddress } from "@/lib/address";
 import { getSources } from "@/lib/sources";
 import { LibraryUpdates } from "./library-updates";
 import { NoPlayer } from "./no-player";
 import { NowPlayingBar } from "./now-playing-bar";
 import { SearchBox } from "./search-box";
+import { Share } from "./share";
+import { RoomLink } from "../room-link";
 
 export default function ControllerLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -12,21 +14,24 @@ export default function ControllerLayout({ children }: { children: React.ReactNo
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4 pt-6 pb-32">
         <header className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <Link href="/" className="text-2xl font-semibold tracking-tight">
+            <RoomLink href="/" className="text-2xl font-semibold tracking-tight">
               openk
-            </Link>
-            <nav aria-label="Browse" className="flex flex-wrap gap-x-4">
+            </RoomLink>
+            <nav aria-label="Room" className="flex flex-wrap items-center gap-x-4">
               {getSources()
                 .filter((source) => source.library)
                 .map(({ id, name }) => (
-                  <Link
+                  <RoomLink
                     key={id}
                     href={`/browse/${id}`}
                     className="flex h-11 items-center text-sm font-medium underline underline-offset-4"
                   >
                     Browse {name}
-                  </Link>
+                  </RoomLink>
                 ))}
+              <Suspense fallback={null}>
+                <ShareRoom />
+              </Suspense>
             </nav>
           </div>
           <Suspense fallback={<div className="h-11" />}>
@@ -43,4 +48,8 @@ export default function ControllerLayout({ children }: { children: React.ReactNo
       </Suspense>
     </>
   );
+}
+
+async function ShareRoom() {
+  return <Share address={await getAddress()} />;
 }

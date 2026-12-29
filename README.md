@@ -29,25 +29,30 @@ under Dashboard > API Keys.
 ## Use
 
 1. Run `npm run dev`, or `npm run build` and `npm start`.
-2. Open `/player` on the big screen and press **Start the player**. All sound comes from
-   this window.
-3. Open `/` on a phone on the same network. The player shows the address. Search, and tap
-   a song to queue it.
+2. Open `/` on the big screen, press **Start a room**, then **Start the player**. All
+   sound comes from this window.
+3. Scan the QR code with a phone on the same network, or open `/` there and enter the
+   room's code. Search, and tap a song to queue it.
+
+Each room has its own queue, history and settings. Rooms are deleted after a week without
+use.
 
 Songs come from Jellyfin and from audio files in `songs/`. Queued songs are downloaded,
 separated and given lyrics in the background, one at a time.
 
-Anyone on the network can control the queue. There is no login.
+Anyone on the network can start a room, or control one if they know its code. There is no
+login, and codes are too short to protect a room on the internet.
 
 ## How it works
 
 - `lib/sources/`: where music comes from. To add one, implement `Source` from `types.ts`
   and list it in `index.ts`.
-- `lib/queue.ts`: the queue that the player and controllers share, which also prepares
-  songs. Browsers follow it through `/api/queue`.
+- `lib/rooms.ts`: finds, starts and deletes rooms. `lib/queue.ts` is one room's queue, which
+  browsers follow through `/api/rooms/<code>/queue`.
+- `lib/preparing.ts`: prepares every room's songs, one at a time.
 - `data/tracks/<id>/`: everything about one song: the original, cover, lyrics and stems
   for each model. Delete `lyrics.json` or a model's folder to make it again.
-- `data/queue.json` and `data/history.json`: the queue, and the last 500 songs played.
+- `data/rooms/<code>/`: a room's queue, settings, and the last 500 songs it played.
 - `data/cache/`: copies of what sources returned. Safe to delete.
 
 Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and length.

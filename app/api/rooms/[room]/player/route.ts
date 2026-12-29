@@ -1,10 +1,14 @@
 import { connection } from "next/server";
-import { getQueue } from "@/lib/queue";
+import { getRoom, noSuchRoom } from "@/lib/rooms";
 
 /** A player keeps this open while it can play sound, so controllers know there is one. */
-export async function GET(request: Request) {
-  await connection(); // Without this, building the app would load the real queue.
-  const queue = await getQueue();
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ room: string }> },
+) {
+  await connection(); // Without this, building the app would load real rooms.
+  const queue = await getRoom((await params).room);
+  if (!queue) return noSuchRoom();
   let stop = () => {};
   const stream = new ReadableStream({
     start(controller) {

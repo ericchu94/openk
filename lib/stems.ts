@@ -27,6 +27,7 @@ export async function getStems(id: string): Promise<StemsResult | null> {
 export async function ensureStems(
   track: Track,
   onProgress: (progress: number) => void,
+  signal: AbortSignal,
 ): Promise<StemsResult> {
   const existing = await getStems(track.id);
   if (existing) return existing;
@@ -38,7 +39,7 @@ export async function ensureStems(
   const tmp = await mkdtemp(inDir(parent, ".tmp-"));
   try {
     const source = await toSeparable(trackFile(track.id, track.audio), tmp);
-    const device = await separateStems(source, tmp, onProgress);
+    const device = await separateStems(source, tmp, onProgress, signal);
     const gains = await measureGains(
       source,
       inDir(tmp, "instrumental.flac"),

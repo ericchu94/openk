@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Cover } from "../cover";
 import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
-import { send, useQueue } from "../use-queue";
+import { useQueue, useSend } from "../use-queue";
 import { AlbumCover, ArtistLink } from "./song-links";
 
 /** A song that is added to the queue when tapped. */
@@ -34,6 +34,7 @@ export function SongRow({
   linkToAlbum?: boolean;
 }) {
   const { state } = useQueue();
+  const send = useSend();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

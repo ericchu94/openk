@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Entry, PlayedSong, QueueState } from "@/lib/queue-types";
 import { statusText } from "../../status-text";
-import { send } from "../../use-queue";
+import { useSend } from "../../use-queue";
 import { AlbumCover, ArtistLink } from "../song-links";
 import { BUTTON, Retry } from "./controls";
 import { useHistory } from "./use-history";
@@ -84,6 +84,7 @@ const ICON_BUTTON =
   "size-11 shrink-0 cursor-pointer rounded-md text-xl hover:bg-foreground/5 disabled:opacity-50";
 
 function Played({ song }: { song: PlayedSong }) {
+  const send = useSend();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,6 +132,7 @@ function playedText(playedAt: string) {
 }
 
 function UpNext({ entry, isFirst }: { entry: Entry; isFirst: boolean }) {
+  const send = useSend();
   const { key, title, status } = entry;
   return (
     <li className="flex items-center gap-3 py-1.5">

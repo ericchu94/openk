@@ -1,38 +1,39 @@
 import { randomUUID } from "node:crypto";
-import { onMusicChanged } from "./changes";
-import { DATA, inDir, readJson, writeJson } from "./files";
-import { addToHistory, getHistory, removeFromHistory } from "./history";
-import { addTrack, findInLibrary, getTrack, listTracks } from "./library";
-import { getLyrics, getMatchedLyrics } from "./lyrics";
+import { utimes } from "node:fs/promises";
+import { inDir, readJson, writeJson } from "./files";
+import { History } from "./history";
+import { findInLibrary, listTracks } from "./library";
 import type { Command, Entry, QueueState } from "./queue-types";
 import { pickRandomSong } from "./random-song";
 import { getSource } from "./sources";
-import { ensureStems, getStems } from "./stems";
-
-const FILE = inDir(DATA, "queue.json");
+import { getStems } from "./stems";
 
 /** Further into a song than this, "previous" restarts it instead of leaving it. */
 const RESTART_AFTER_SECONDS = 3;
 
 type Listener = (state: QueueState) => void;
 
-/**
- * The one queue that the player and every controller share. It prepares songs in the
- * background, one at a time and in playing order, so they are ready when their turn comes.
- */
-class Queue {
+/** A room's queue and settings, shared by its player and every controller. */
+export class Queue {
   private listeners = new Set<Listener>();
-  private preparing = false;
   private picking = false;
   private reload: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<unknown> = Promise.resolve();
   private goingBack: Promise<void> = Promise.resolve();
 
-  private constructor(private state: QueueState) {}
+  private constructor(
+    private state: QueueState,
+    private file: string,
+    readonly history: History,
+    /** Prepares waiting songs in the background. */
+    private prepare: () => void,
+  ) {}
 
-  static async load() {
-    const saved = await readJson<QueueState>(FILE);
-    const queue = new Queue({
+  /** Reads a room from its folder, which can be empty. Call `resume` to get it going. */
+  static async load(dir: string, prepare: () => void) {
+    const file = inDir(dir, "queue.json");
+    const saved = await readJson<QueueState>(file);
+    const state: QueueState = {
       current: null,
       upcoming: [],
       playing: false,
@@ -45,20 +46,37 @@ class Queue {
       historyVersion: 0,
       ...saved,
       players: 0,
-    });
+    };
+    const history = new History(inDir(dir, "history.json"));
+    const queue = new Queue(state, file, history, prepare);
     // Anything that was underway when the server stopped has to start again.
     for (const entry of queue.entries()) {
       if (entry.status !== "ready" && entry.status !== "error") entry.status = "waiting";
     }
-    onMusicChanged(() => queue.musicChanged());
-    void queue.prepare();
-    if (queue.state.current) void queue.pickNext();
     return queue;
+  }
+
+  /** Carries on with what was underway when the server stopped. */
+  resume() {
+    this.prepare();
+    if (this.state.current) void this.pickNext();
+  }
+
+  /** Whether any player or controller has the room open. */
+  get isOpen() {
+    return this.listeners.size > 0;
+  }
+
+  get matchesLyrics() {
+    return this.state.matchLyrics;
   }
 
   subscribe(listener: Listener) {
     this.listeners.add(listener);
     listener(this.state);
+    // Counts as using the room, even if nothing changes.
+    const now = new Date();
+    utimes(this.file, now, now).catch(() => {}); // there is no file yet in a new room
     return () => {
       this.listeners.delete(listener);
     };
@@ -69,7 +87,7 @@ class Queue {
     clearTimeout(this.reload);
     this.reload = setTimeout(() => {
       this.state.libraryVersion++;
-      this.changed();
+      this.notify();
     }, 200);
   }
 
@@ -146,7 +164,7 @@ class Queue {
         return;
     }
     this.changed();
-    void this.prepare();
+    this.prepare();
     // Turning it on with nothing playing starts a song.
     const turnedOn = command.type === "autoplay" && command.on;
     if (state.current || before || turnedOn) void this.pickNext(playing || turnedOn);
@@ -163,7 +181,10 @@ class Queue {
     this.picking = true;
     try {
       const avoid = state.current ? [state.current] : [];
-      const song = await pickRandomSong(avoid, { onlyPrepared });
+      const song = await pickRandomSong(avoid, {
+        history: await this.history.list(),
+        onlyPrepared,
+      });
       const entry = song && (await createEntry(song.source, song.songId));
       // Something may have been queued in the meantime.
       if (!entry || !isNeeded()) return;
@@ -173,7 +194,7 @@ class Queue {
         state.playing = playing;
       }
       this.changed();
-      void this.prepare();
+      this.prepare();
     } catch (error) {
       console.error("Couldn't pick a random song.", error);
     } finally {
@@ -183,7 +204,8 @@ class Queue {
     if (state.current?.random && isNeeded()) void this.pickNext();
   }
 
-  private entries() {
+  /** The current song, then the ones up next. */
+  entries() {
     return [this.state.current, ...this.state.upcoming].filter((e) => e !== null);
   }
 
@@ -217,13 +239,18 @@ class Queue {
   /** Restarts the song, or goes back to the one before if this one has only just begun. */
   private async previous() {
     const { state } = this;
-    const [last] = state.position > RESTART_AFTER_SECONDS ? [] : await getHistory();
+    const [last] =
+      state.position > RESTART_AFTER_SECONDS ? [] : await this.history.list();
     if (!last) return this.seek(0);
 
     const entry = await createEntry(last.source, last.songId);
-    await removeFromHistory(last.key);
+    await this.history.remove(last.key);
     state.historyVersion++;
-    if (state.current) state.upcoming.unshift({ ...state.current, random: false });
+    if (state.current) {
+      // Not a copy, since it may still be getting prepared.
+      state.current.random = false;
+      state.upcoming.unshift(state.current);
+    }
     state.current = { ...entry, playedAt: last.playedAt };
     state.position = 0;
     state.playing = true;
@@ -231,7 +258,8 @@ class Queue {
 
   private remember(entry: Entry, playedAt: string) {
     const { key, source, songId, title, artist, album, duration, image } = entry;
-    addToHistory({ key, source, songId, title, artist, album, duration, image, playedAt })
+    this.history
+      .add({ key, source, songId, title, artist, album, duration, image, playedAt })
       .then(() => {
         this.state.historyVersion++;
         this.changed();
@@ -243,7 +271,7 @@ class Queue {
     this.notify();
     const snapshot = structuredClone(this.state);
     this.saving = this.saving
-      .then(() => writeJson(FILE, snapshot))
+      .then(() => writeJson(this.file, snapshot))
       .catch((error) => console.error("Couldn't save the queue.", error));
   }
 
@@ -251,54 +279,27 @@ class Queue {
     this.listeners.forEach((listener) => listener(this.state));
   }
 
-  private async prepare() {
-    if (this.preparing) return;
-    this.preparing = true;
-    try {
-      // Looks again each time, because the order may have changed.
-      let entry;
-      while ((entry = this.entries().find((e) => e.status === "waiting"))) {
-        await this.prepareEntry(entry);
-      }
-    } finally {
-      this.preparing = false;
-    }
+  update(entry: Entry, changes: Partial<Entry>) {
+    Object.assign(entry, changes);
+    this.changed();
   }
 
-  private async prepareEntry(entry: Entry) {
-    const update = (changes: Partial<Entry>) => {
-      Object.assign(entry, changes);
-      this.changed();
-    };
-    try {
-      update({ status: "downloading", progress: 0 });
-      const trackId = await addTrack(entry.source, entry.songId);
-      const track = await getTrack(trackId);
-      if (!track) throw new Error("Song not found");
+  showProgress(entry: Entry, progress: number) {
+    if (progress === entry.progress) return;
+    entry.progress = progress;
+    this.notify(); // too frequent to save every time
+  }
 
-      this.state.libraryVersion++;
-      update({ status: "separating" });
-      const stems = await ensureStems(track, (progress) => {
-        if (progress === entry.progress) return;
-        entry.progress = progress;
-        this.notify();
-      });
-      // Fetch these now so they're saved by the time the song plays. It can play without.
-      const lyrics = this.state.matchLyrics ? getMatchedLyrics : getLyrics;
-      await lyrics(track).catch((error) => console.warn("No lyrics yet.", error));
-      update({ status: "ready", progress: 1, trackId, stems });
-    } catch (error) {
-      console.error(`Couldn't prepare ${entry.title}.`, error);
-      update({ status: "error" });
-      // Nobody asked for this one, so replace it with a song that is sure to work.
-      if (entry.random) {
-        const { playing } = this.state;
-        if (this.state.current === entry) this.next();
-        else this.state.upcoming = this.state.upcoming.filter((e) => e !== entry);
-        this.changed();
-        void this.pickNext(playing, true);
-      }
-    }
+  /** Call when a song can't be prepared. */
+  failed(entry: Entry) {
+    this.update(entry, { status: "error" });
+    if (!entry.random) return;
+    // Nobody asked for this one, so replace it with a song that is sure to work.
+    const { playing } = this.state;
+    if (this.state.current === entry) this.next();
+    else this.state.upcoming = this.state.upcoming.filter((e) => e !== entry);
+    this.changed();
+    void this.pickNext(playing, true);
   }
 }
 
@@ -318,8 +319,3 @@ async function createEntry(source: string, songId: string): Promise<Entry> {
     ? { ...base, status: "ready", progress: 1, trackId: track.id, stems }
     : { ...base, status: "waiting", progress: 0, trackId: null, stems: null };
 }
-
-// On globalThis so every route shares one queue, and it survives hot reloads.
-const store = globalThis as typeof globalThis & { openkQueue?: Promise<Queue> };
-
-export const getQueue = () => (store.openkQueue ??= Queue.load());

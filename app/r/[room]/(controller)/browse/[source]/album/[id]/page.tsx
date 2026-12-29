@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { notFound } from "next/navigation";
 import { listTracks } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
-import { Cover } from "@/app/cover";
-import { Songs } from "@/app/(controller)/results";
+import { Cover } from "@/app/r/[room]/cover";
+import { Songs } from "@/app/r/[room]/(controller)/results";
+import { RoomLink } from "@/app/r/[room]/room-link";
 
-type Props = PageProps<"/browse/[source]/album/[id]">;
+type Props = PageProps<"/r/[room]/browse/[source]/album/[id]">;
 
 export default function AlbumPage({ params }: Props) {
   return (
@@ -42,12 +42,12 @@ async function Content({ params }: Pick<Props, "params">) {
               : album.artistLinks.map((artist, i) => (
                   <Fragment key={artist.id}>
                     {i > 0 && ", "}
-                    <Link
+                    <RoomLink
                       href={`/browse/${source.id}/artist/${artist.id}`}
                       className="underline underline-offset-2 hover:text-foreground"
                     >
                       {artist.name}
-                    </Link>
+                    </RoomLink>
                   </Fragment>
                 ))}
             {album.year && ` · ${album.year}`}

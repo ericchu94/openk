@@ -7,7 +7,7 @@ import { Albums, Artists, Section, Songs } from "./results";
 const MAX_SONGS = 50;
 const MAX_CARDS = 12;
 
-export default function Home({ searchParams }: PageProps<"/">) {
+export default function Home({ searchParams }: PageProps<"/r/[room]">) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
       <Content searchParams={searchParams} />
@@ -15,7 +15,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
-async function Content({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+async function Content({ searchParams }: Pick<PageProps<"/r/[room]">, "searchParams">) {
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim();
   return query ? <Search query={query} /> : <QueueView />;

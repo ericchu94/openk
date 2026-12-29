@@ -4,7 +4,7 @@ import type { Entry, QueueState } from "@/lib/queue-types";
 import { STEMS } from "@/lib/stem-player";
 import { formatTime } from "../../format-time";
 import { statusText } from "../../status-text";
-import { send, useQueue } from "../../use-queue";
+import { useQueue, useSend } from "../../use-queue";
 import { LiveSlider } from "../live-slider";
 import { AlbumCover, ArtistLink } from "../song-links";
 import { PlaybackButtons } from "../playback-buttons";
@@ -15,6 +15,7 @@ const LABELS = { instrumental: "Music", vocals: "Vocals" };
 /** What is playing, the mixer, and the history and queue. */
 export function QueueView() {
   const { state, connected } = useQueue();
+  const send = useSend();
   if (!state) return <p>Connecting…</p>;
   const { current } = state;
 
@@ -47,6 +48,7 @@ export function QueueView() {
 }
 
 function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
+  const send = useSend();
   const { playing, position } = state;
   return (
     <section aria-label="Now playing" className="space-y-4">
@@ -83,6 +85,7 @@ function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
 }
 
 function Mixer({ levels }: { levels: QueueState["levels"] }) {
+  const send = useSend();
   return (
     <section
       aria-label="Mixer"
@@ -90,7 +93,9 @@ function Mixer({ levels }: { levels: QueueState["levels"] }) {
     >
       {STEMS.map((stem) => (
         <div key={stem} className="flex w-20 flex-col items-center gap-2 text-sm">
-          <span className="tabular-nums text-foreground/70">{Math.round(levels[stem])}%</span>
+          <span className="tabular-nums text-foreground/70">
+            {Math.round(levels[stem])}%
+          </span>
           <LiveSlider
             aria-label={`${LABELS[stem]} volume`}
             aria-orientation="vertical"

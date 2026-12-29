@@ -1,5 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -8,6 +9,7 @@ export const MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx";
 const MODEL_DIR = path.join(process.cwd(), "models");
 
 export type Device = "gpu" | "cpu";
+const GPU_RETRY_MS = 5000;
 type OnProgress = (progress: number) => void;
 
 /** Writes instrumental.flac and vocals.flac into `outDir`, and returns the device that was used. */
@@ -15,18 +17,33 @@ export async function separateStems(
   source: string,
   outDir: string,
   onProgress: OnProgress,
+  signal: AbortSignal,
 ): Promise<Device> {
   const gpuDir = process.env.OPENK_GPU_DIR;
   if (gpuDir) {
-    try {
-      await separateOnGpu(gpuDir, source, outDir, onProgress);
-      return "gpu";
-    } catch (error) {
-      console.warn("GPU separation failed, using the CPU instead.", error);
-      onProgress(0);
+    // The GPU can run out of memory for a moment, and the CPU is much slower, so try twice.
+    for (const isLastTry of [false, true]) {
+      try {
+        await separateOnGpu(gpuDir, source, outDir, onProgress, signal);
+        return "gpu";
+      } catch (error) {
+        signal.throwIfAborted();
+        const plan = isLastTry ? "Using the CPU instead" : "Trying again";
+        console.warn(`GPU separation failed. ${plan}.`, error);
+        onProgress(0);
+        if (!isLastTry) await setTimeout(GPU_RETRY_MS, undefined, { signal });
+      }
     }
   }
-  await runSeparator("audio-separator", source, outDir, MODEL_DIR, [], onProgress);
+  await runSeparator(
+    "audio-separator",
+    source,
+    outDir,
+    MODEL_DIR,
+    [],
+    onProgress,
+    signal,
+  );
   return "cpu";
 }
 
@@ -36,6 +53,7 @@ async function separateOnGpu(
   source: string,
   outDir: string,
   onProgress: OnProgress,
+  signal: AbortSignal,
 ) {
   const windowsPath = async (p: string) =>
     (await run("wslpath", ["-w", p])).stdout.trimEnd();
@@ -46,6 +64,7 @@ async function separateOnGpu(
     `${await windowsPath(gpuDir)}\\models`,
     ["--use_directml"],
     onProgress,
+    signal,
   );
 }
 
@@ -62,6 +81,7 @@ function runSeparator(
   modelDir: string,
   extraArgs: string[],
   onProgress: OnProgress,
+  signal: AbortSignal,
 ) {
   const args = [
     source,
@@ -78,7 +98,10 @@ function runSeparator(
     ...extraArgs,
   ];
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(command, args, {
+      stdio: ["ignore", "ignore", "pipe"],
+      signal,
+    });
     let log = "";
     let lastBar = 0;
     let firstBarDone = false;
