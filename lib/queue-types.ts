@@ -35,6 +35,8 @@ export type QueueState = {
   levels: Record<Stem, number>;
   /** Whether to choose lyrics by how well they fit the vocals. */
   matchLyrics: boolean;
+  /** Goes up when a song is added to the library, so pages know to reload it. */
+  libraryVersion: number;
 };
 
 export type Command =

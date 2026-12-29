@@ -29,7 +29,9 @@ export function Songs({
           duration={song.duration}
           image={imageUrl(source, song.image)}
           inLibrary={findInLibrary(library, source.id, song) !== null}
-          from={source.canDownload ? { source: source.id, songId: song.id } : null}
+          source={source.id}
+          songId={song.id}
+          canPlay={source.canDownload}
         />
       ))}
     </ul>

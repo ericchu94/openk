@@ -31,6 +31,7 @@ class Queue {
       seek: { id: 0, position: 0 },
       levels: { instrumental: 100, vocals: 0 },
       matchLyrics: true,
+      libraryVersion: 0,
       ...saved,
       players: 0,
     });
@@ -172,6 +173,7 @@ class Queue {
       const track = await getTrack(trackId);
       if (!track) throw new Error("Song not found");
 
+      if (entry.source !== LIBRARY) this.state.libraryVersion++;
       update({ status: "separating" });
       const stems = await ensureStems(track, (progress) => {
         if (progress === entry.progress) return;

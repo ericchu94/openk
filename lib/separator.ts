@@ -52,6 +52,8 @@ async function separateOnGpu(
 // Matches audio-separator's progress bar, e.g. "25%|██▌       | 2/8 [00:03<00:11,  1.99s/it]".
 // The "it" unit tells it apart from the model download bar, which counts bytes.
 const PROGRESS = /\|\s*(\d+)\/(\d+) \[[^\]]*(?:it\/s|s\/it)/g;
+/** How much of the total progress the first of the two bars counts for. */
+const FIRST_BAR_SHARE = 0.8;
 
 function runSeparator(
   command: string,
@@ -74,11 +76,20 @@ function runSeparator(
   return new Promise<void>((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"] });
     let log = "";
+    let lastBar = 0;
+    let firstBarDone = false;
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => {
       log = (log + chunk).slice(-4000);
       const last = [...log.matchAll(PROGRESS)].at(-1);
-      if (last) onProgress(Number(last[1]) / Number(last[2]));
+      if (!last) return;
+      const bar = Number(last[1]) / Number(last[2]);
+      // audio-separator fills one bar while the model runs, then a second, quicker one.
+      if (bar < lastBar) firstBarDone = true;
+      lastBar = bar;
+      onProgress(
+        firstBarDone ? FIRST_BAR_SHARE + bar * (1 - FIRST_BAR_SHARE) : bar * FIRST_BAR_SHARE,
+      );
     });
     child.on("error", reject);
     child.on("close", (code) =>

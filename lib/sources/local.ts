@@ -10,7 +10,7 @@ import type { Source, SourceAlbum, SourceArtist, SourceTrack } from "./types";
 const run = promisify(execFile);
 const AUDIO = /\.(wav|flac|mp3|m4a|ogg|opus)$/i;
 
-type LocalTrack = SourceTrack & {
+type LocalTrack = Omit<SourceTrack, "albumId" | "artistId"> & {
   file: string;
   albumArtist: string;
   year: number | null;
@@ -28,12 +28,14 @@ async function scan(): Promise<LocalTrack[]> {
     recursive: true,
   }).catch(() => [] as string[]);
   const tracks = await Promise.all(
-    files.filter((file) => AUDIO.test(file)).map((file) =>
-      readTrack(file).catch((error) => {
-        console.warn(`Skipping ${file}, which can't be read.`, error);
-        return null;
-      }),
-    ),
+    files
+      .filter((file) => AUDIO.test(file))
+      .map((file) =>
+        readTrack(file).catch((error) => {
+          console.warn(`Skipping ${file}, which can't be read.`, error);
+          return null;
+        }),
+      ),
   );
   return tracks
     .filter((track) => track !== null)
@@ -46,9 +48,13 @@ async function readTrack(file: string): Promise<LocalTrack> {
   // The key changes with the file, so this never needs to expire.
   return cachedJson("local", `${file} ${mtimeMs} ${size}`, Infinity, async () => {
     const { stdout } = await run("ffprobe", [
-      "-v", "error", "-show_entries",
+      "-v",
+      "error",
+      "-show_entries",
       "format=duration:format_tags:stream=codec_type:stream_tags",
-      "-of", "json", full,
+      "-of",
+      "json",
+      full,
     ]);
     const { format, streams }: Probe = JSON.parse(stdout);
     // Ogg files keep their tags on the audio stream, and case varies between formats.
@@ -115,8 +121,15 @@ const artistsOf = (tracks: LocalTrack[]): SourceArtist[] =>
     })),
   );
 
-const publicTrack = ({ id, title, artist, album, duration, image }: LocalTrack) => ({
-  id, title, artist, album, duration, image,
+const publicTrack = (track: LocalTrack): SourceTrack => ({
+  id: track.id,
+  title: track.title,
+  artist: track.artist,
+  artistId: artistId(track.albumArtist),
+  album: track.album,
+  albumId: track.album === null ? null : albumId(track),
+  duration: track.duration,
+  image: track.image,
 });
 
 /** Every song in the folder. */
@@ -171,9 +184,23 @@ export const local = {
       const { stdout } = await run(
         "ffmpeg",
         [
-          "-v", "error", "-i", full, "-map", "0:v:0", "-frames:v", "1",
-          "-vf", "scale='min(800,iw)':-2", "-c:v", "mjpeg", "-q:v", "3",
-          "-f", "image2pipe", "-",
+          "-v",
+          "error",
+          "-i",
+          full,
+          "-map",
+          "0:v:0",
+          "-frames:v",
+          "1",
+          "-vf",
+          "scale='min(800,iw)':-2",
+          "-c:v",
+          "mjpeg",
+          "-q:v",
+          "3",
+          "-f",
+          "image2pipe",
+          "-",
         ],
         { encoding: "buffer", maxBuffer: 2 ** 26 },
       );
@@ -186,7 +213,11 @@ export const local = {
     if (!track) throw new Error("Song not found");
     const name = `original${path.extname(track.file).toLowerCase()}`;
     // Shares disk space with the source file where the filesystem supports it.
-    await copyFile(inDir(SONGS, track.file), inDir(dir, name), constants.COPYFILE_FICLONE);
+    await copyFile(
+      inDir(SONGS, track.file),
+      inDir(dir, name),
+      constants.COPYFILE_FICLONE,
+    );
     return name;
   },
 } satisfies Source;

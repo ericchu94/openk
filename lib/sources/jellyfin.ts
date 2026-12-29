@@ -14,6 +14,7 @@ type Item = {
   Name: string;
   Type: string;
   Artists?: string[];
+  ArtistItems?: { Id: string }[];
   AlbumArtist?: string;
   AlbumArtists?: { Id: string; Name: string }[];
   Album?: string;
@@ -32,7 +33,9 @@ const toTrack = (item: Item): SourceTrack => ({
   id: item.Id,
   title: item.Name,
   artist: item.Artists?.join(", ") || item.AlbumArtist || "Unknown artist",
+  artistId: item.ArtistItems?.[0]?.Id ?? item.AlbumArtists?.[0]?.Id ?? null,
   album: item.Album ?? null,
+  albumId: item.AlbumId ?? null,
   duration: (item.RunTimeTicks ?? 0) / 1e7,
   image: (item.AlbumPrimaryImageTag && item.AlbumId) || ownImage(item),
 });

@@ -3,10 +3,7 @@ import { local } from "./local";
 import type { SearchResults, Source } from "./types";
 
 export function getSources(): Source[] {
-  const jellyfin = createJellyfin(
-    process.env.JELLYFIN_URL,
-    process.env.JELLYFIN_API_KEY,
-  );
+  const jellyfin = createJellyfin(process.env.JELLYFIN_URL, process.env.JELLYFIN_API_KEY);
   return jellyfin ? [local, jellyfin] : [local];
 }
 

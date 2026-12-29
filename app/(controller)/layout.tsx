@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LibraryUpdates } from "./library-updates";
 import { NoPlayer } from "./no-player";
 import { NowPlayingBar } from "./now-playing-bar";
 import { SearchBox } from "./search-box";
@@ -17,8 +18,10 @@ export default function ControllerLayout({ children }: { children: React.ReactNo
           </Suspense>
         </header>
         <NoPlayer />
-        <main className="space-y-8">{children}</main>
+        {/* Isolated so nothing in the page can cover the search results or bottom bar. */}
+        <main className="isolate space-y-8">{children}</main>
       </div>
+      <LibraryUpdates />
       <Suspense fallback={null}>
         <NowPlayingBar />
       </Suspense>

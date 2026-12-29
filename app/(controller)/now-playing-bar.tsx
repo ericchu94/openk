@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cover } from "../cover";
 import { statusText } from "../status-text";
 import { send, useQueue } from "../use-queue";
+import { AlbumCover } from "./song-links";
 
 /** Stays at the bottom while searching, and leads to the queue. */
 export function NowPlayingBar() {
@@ -15,11 +15,9 @@ export function NowPlayingBar() {
   return (
     <div className="fixed inset-x-0 bottom-0 border-t border-foreground/15 bg-background pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
-        <Link href="/queue" className="flex min-w-0 flex-1 items-center gap-3">
-          {current && (
-            <Cover src={current.image} name={current.title} className="size-11 rounded" />
-          )}
-          <span className="min-w-0">
+        {current && <AlbumCover song={current} className="size-11 rounded" />}
+        <Link href="/queue" className="min-w-0 flex-1">
+          <span className="block">
             <span className="block truncate font-medium">
               {current?.title ?? "Nothing playing"}
             </span>

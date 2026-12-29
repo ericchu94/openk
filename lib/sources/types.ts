@@ -4,6 +4,9 @@ export type SourceTrack = {
   title: string;
   artist: string;
   album: string | null;
+  /** Null if there is no page for it. */
+  albumId: string | null;
+  artistId: string | null;
   /** Seconds. */
   duration: number;
   image: string | null;
@@ -36,7 +39,11 @@ export interface Source {
   album(id: string): Promise<{ album: SourceAlbum; tracks: SourceTrack[] } | null>;
   artist(
     id: string,
-  ): Promise<{ artist: SourceArtist; albums: SourceAlbum[]; tracks: SourceTrack[] } | null>;
+  ): Promise<{
+    artist: SourceArtist;
+    albums: SourceAlbum[];
+    tracks: SourceTrack[];
+  } | null>;
   /** A JPEG. */
   image(id: string): Promise<Buffer | null>;
   /**

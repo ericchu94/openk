@@ -3,11 +3,11 @@
 import Link from "next/link";
 import type { Entry, QueueState } from "@/lib/queue-types";
 import { STEMS } from "@/lib/stem-player";
-import { Cover } from "../../cover";
 import { formatTime } from "../../format-time";
 import { statusText } from "../../status-text";
 import { send, useQueue } from "../../use-queue";
 import { LiveSlider } from "../live-slider";
+import { AlbumCover, ArtistLink } from "../song-links";
 
 const LABELS = { instrumental: "Music", vocals: "Vocals" };
 const BUTTON =
@@ -52,10 +52,12 @@ function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
   return (
     <section aria-label="Now playing" className="space-y-4">
       <div className="flex items-center gap-4">
-        <Cover src={current.image} name={current.title} className="size-20 rounded-md text-2xl" />
+        <AlbumCover song={current} className="size-20 rounded-md text-2xl" />
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold">{current.title}</h1>
-          <p className="truncate text-foreground/70">{current.artist}</p>
+          <p className="truncate text-foreground/70">
+            <ArtistLink song={current} />
+          </p>
           {current.status !== "ready" && <p className="text-sm">{statusText(current)}</p>}
         </div>
       </div>
@@ -141,14 +143,14 @@ function MatchLyrics({ on }: { on: boolean }) {
 }
 
 function UpNext({ entry, isFirst }: { entry: Entry; isFirst: boolean }) {
-  const { key, title, artist, image, status } = entry;
+  const { key, title, status } = entry;
   return (
     <li className="flex items-center gap-3 py-1">
-      <Cover src={image} name={title} className="size-12 rounded" />
+      <AlbumCover song={entry} className="size-12 rounded" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{title}</p>
         <p className="truncate text-sm text-foreground/70">
-          {artist} · {statusText(entry)}
+          <ArtistLink song={entry} /> · {statusText(entry)}
         </p>
       </div>
       {status === "error" && <Retry entry={entry} />}

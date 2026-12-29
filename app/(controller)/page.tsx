@@ -48,7 +48,9 @@ async function Library() {
                 duration={track.duration}
                 image={track.cover && `/api/tracks/${track.id}/cover`}
                 inLibrary={false}
-                from={{ source: LIBRARY, songId: track.id }}
+                source={LIBRARY}
+                songId={track.id}
+                canPlay
               />
             ))}
           </ul>

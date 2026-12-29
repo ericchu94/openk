@@ -66,7 +66,7 @@ function Search({ submitted }: { submitted: string }) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const items = [
       input.current,
-      ...(box.current?.querySelectorAll<HTMLElement>("[data-results] :is(a, button)") ??
+      ...(box.current?.querySelectorAll<HTMLElement>("[data-result]") ??
         []),
     ];
     const step = e.key === "ArrowDown" ? 1 : -1;
@@ -100,7 +100,9 @@ function Search({ submitted }: { submitted: string }) {
       </Form>
       {open && query && (failed || found) && (
         <div
-          data-results
+          onClick={(e) => {
+            if ((e.target as Element).closest("a")) setOpen(false);
+          }}
           className="absolute inset-x-0 top-full z-10 mt-2 max-h-[65dvh] overflow-y-auto overscroll-contain rounded-md border border-foreground/20 bg-background p-2 shadow-lg"
         >
           {failed || !found ? (
@@ -108,11 +110,7 @@ function Search({ submitted }: { submitted: string }) {
               Search isn&apos;t working. Check the connection to openk.
             </p>
           ) : (
-            <Results
-              suggestions={found.suggestions}
-              query={found.query}
-              onNavigate={() => setOpen(false)}
-            />
+            <Results suggestions={found.suggestions} query={found.query} />
           )}
         </div>
       )}
@@ -123,11 +121,9 @@ function Search({ submitted }: { submitted: string }) {
 function Results({
   suggestions,
   query,
-  onNavigate,
 }: {
   suggestions: Suggestions;
   query: string;
-  onNavigate: () => void;
 }) {
   const shown = suggestions.filter(
     (s) => s.failed || s.artists.length + s.albums.length + s.songs.length > 0,
@@ -148,7 +144,6 @@ function Results({
             title={artist.name}
             detail="Artist"
             round
-            onNavigate={onNavigate}
           />
         ))}
         {albums.map((album) => (
@@ -158,7 +153,6 @@ function Results({
             image={album.image && `/api/image/${source.id}/${album.image}`}
             title={album.title}
             detail={`Album · ${album.artist}`}
-            onNavigate={onNavigate}
           />
         ))}
         {songs.map((song) => (
@@ -170,7 +164,9 @@ function Results({
             duration={song.duration}
             image={song.image && `/api/image/${source.id}/${song.image}`}
             inLibrary={song.inLibrary}
-            from={source.canDownload ? { source: source.id, songId: song.id } : null}
+            source={source.id}
+            songId={song.id}
+            canPlay={source.canDownload}
           />
         ))}
       </ul>
@@ -184,20 +180,18 @@ function LinkRow({
   title,
   detail,
   round = false,
-  onNavigate,
 }: {
   href: string;
   image: string | null;
   title: string;
   detail: string;
   round?: boolean;
-  onNavigate: () => void;
 }) {
   return (
     <li>
       <Link
         href={href}
-        onClick={onNavigate}
+        data-result
         className="flex items-center gap-3 rounded-md p-2 hover:bg-foreground/5"
       >
         <Cover
