@@ -47,6 +47,7 @@ Anyone on the network can control the queue. There is no login.
   songs. Browsers follow it through `/api/queue`.
 - `data/tracks/<id>/`: everything about one song: the original, cover, lyrics and stems
   for each model. Delete `lyrics.json` or a model's folder to make it again.
+- `data/queue.json` and `data/history.json`: the queue, and the last 500 songs played.
 - `data/cache/`: copies of what sources returned. Safe to delete.
 
 Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and length.

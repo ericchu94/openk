@@ -1,8 +1,5 @@
 import type { Stem, StemsResult } from "./stems";
 
-/** The source ID for songs that are already in the library. */
-export const LIBRARY = "library";
-
 export type Entry = {
   /** Identifies this place in the queue: the same song can be queued twice. */
   key: string;
@@ -21,6 +18,12 @@ export type Entry = {
   stems: StemsResult | null;
 };
 
+/** A song in the history. `playedAt` is when it finished or was skipped. */
+export type PlayedSong = Pick<
+  Entry,
+  "key" | "source" | "songId" | "title" | "artist" | "album" | "duration" | "image"
+> & { playedAt: string };
+
 export type QueueState = {
   /** How many player windows are open and able to play sound. */
   players: number;
@@ -37,12 +40,14 @@ export type QueueState = {
   matchLyrics: boolean;
   /** Goes up when the library or a source has new music, so pages know to reload. */
   libraryVersion: number;
+  /** Goes up when a song is added to the history, which is loaded separately. */
+  historyVersion: number;
 };
 
 export type Command =
   | { type: "add"; source: string; songId: string }
   | { type: "remove" | "playNext" | "retry"; key: string }
-  | { type: "play" | "pause" | "skip" }
+  | { type: "play" | "pause" | "skip" | "previous" }
   | { type: "seek"; position: number }
   | { type: "level"; stem: Stem; value: number }
   | { type: "matchLyrics"; on: boolean }

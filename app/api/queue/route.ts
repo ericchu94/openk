@@ -61,6 +61,7 @@ function parseCommand(body: Record<string, unknown> | null): Command | null {
     case "play":
     case "pause":
     case "skip":
+    case "previous":
       return { type };
     case "seek":
       return isNumber(position) ? { type, position: Math.max(0, position) } : null;

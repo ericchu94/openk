@@ -37,9 +37,7 @@ export interface Source {
   search(query: string): Promise<SearchResults>;
   track(id: string): Promise<SourceTrack | null>;
   album(id: string): Promise<{ album: SourceAlbum; tracks: SourceTrack[] } | null>;
-  artist(
-    id: string,
-  ): Promise<{
+  artist(id: string): Promise<{
     artist: SourceArtist;
     albums: SourceAlbum[];
     tracks: SourceTrack[];

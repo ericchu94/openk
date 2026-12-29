@@ -18,7 +18,9 @@ function matches(query: string, ...text: (string | null)[]) {
   const haystack = ` ${simplify(text.filter(Boolean).join(" "))}`;
   return query
     .split(" ")
-    .every((word) => haystack.includes(/^[\p{Script=Latin}\p{N}]+$/u.test(word) ? ` ${word}` : word));
+    .every((word) =>
+      haystack.includes(/^[\p{Script=Latin}\p{N}]+$/u.test(word) ? ` ${word}` : word),
+    );
 }
 
 /** Filters a whole library by song, album and artist names, best title matches first. */

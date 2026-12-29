@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { onMusicChanged } from "./changes";
 import { DATA, inDir, readJson, writeJson } from "./files";
+import { addToHistory, getHistory, removeFromHistory } from "./history";
 import { addTrack, getTrack } from "./library";
 import { getLyrics, getMatchedLyrics } from "./lyrics";
-import { LIBRARY, type Command, type Entry, type QueueState } from "./queue-types";
+import type { Command, Entry, QueueState } from "./queue-types";
 import { getSource } from "./sources";
 import { ensureStems } from "./stems";
 
 const FILE = inDir(DATA, "queue.json");
+
+/** Further into a song than this, "previous" restarts it instead of leaving it. */
+const RESTART_AFTER_SECONDS = 3;
 
 type Listener = (state: QueueState) => void;
 
@@ -34,6 +38,7 @@ class Queue {
       levels: { instrumental: 100, vocals: 0 },
       matchLyrics: true,
       libraryVersion: 0,
+      historyVersion: 0,
       ...saved,
       players: 0,
     });
@@ -103,12 +108,14 @@ class Queue {
       case "skip":
         this.next();
         break;
+      case "previous":
+        await this.previous();
+        break;
       case "ended":
         if (state.current?.key === command.key) this.next();
         break;
       case "seek":
-        state.position = command.position;
-        state.seek = { id: state.seek.id + 1, position: command.position };
+        this.seek(command.position);
         break;
       case "level":
         state.levels[command.stem] = command.value;
@@ -140,9 +147,43 @@ class Queue {
   }
 
   private next() {
+    const { current, position } = this.state;
+    // Songs skipped before they made a sound don't count as played.
+    if (current && position > 0) this.remember(current);
     this.state.current = this.state.upcoming.shift() ?? null;
     this.state.position = 0;
     if (!this.state.current) this.state.playing = false;
+  }
+
+  private seek(position: number) {
+    this.state.position = position;
+    this.state.seek = { id: this.state.seek.id + 1, position };
+  }
+
+  /** Restarts the song, or goes back to the one before if this one has only just begun. */
+  private async previous() {
+    const { state } = this;
+    const [last] = state.position > RESTART_AFTER_SECONDS ? [] : await getHistory();
+    if (!last) return this.seek(0);
+
+    const entry = await createEntry(last.source, last.songId);
+    await removeFromHistory(last.key);
+    state.historyVersion++;
+    if (state.current) state.upcoming.unshift(state.current);
+    state.current = entry;
+    state.position = 0;
+    state.playing = true;
+  }
+
+  private remember(entry: Entry) {
+    const { key, source, songId, title, artist, album, duration, image } = entry;
+    const playedAt = new Date().toISOString();
+    addToHistory({ key, source, songId, title, artist, album, duration, image, playedAt })
+      .then(() => {
+        this.state.historyVersion++;
+        this.changed();
+      })
+      .catch((error) => console.error("Couldn't save the history.", error));
   }
 
   private changed() {
@@ -178,14 +219,11 @@ class Queue {
     };
     try {
       update({ status: "downloading", progress: 0 });
-      const trackId =
-        entry.source === LIBRARY
-          ? entry.songId
-          : await addTrack(entry.source, entry.songId);
+      const trackId = await addTrack(entry.source, entry.songId);
       const track = await getTrack(trackId);
       if (!track) throw new Error("Song not found");
 
-      if (entry.source !== LIBRARY) this.state.libraryVersion++;
+      this.state.libraryVersion++;
       update({ status: "separating" });
       const stems = await ensureStems(track, (progress) => {
         if (progress === entry.progress) return;
@@ -213,15 +251,11 @@ async function createEntry(source: string, songId: string): Promise<Entry> {
     trackId: null,
     stems: null,
   };
-  const song =
-    source === LIBRARY ? await getTrack(songId) : await getSource(source)?.track(songId);
+  const song = await getSource(source)?.track(songId);
   if (!song) throw new Error("Song not found");
 
   const { title, artist, album, duration } = song;
-  const image =
-    "cover" in song
-      ? song.cover && `/api/tracks/${songId}/cover`
-      : song.image && `/api/image/${source}/${song.image}`;
+  const image = song.image && `/api/image/${source}/${song.image}`;
   return { ...base, title, artist, album, duration, image };
 }
 

@@ -65,10 +65,14 @@ function runSeparator(
 ) {
   const args = [
     source,
-    "--model_filename", MODEL,
-    "--model_file_dir", modelDir,
-    "--output_dir", outDir,
-    "--output_format", "FLAC",
+    "--model_filename",
+    MODEL,
+    "--model_file_dir",
+    modelDir,
+    "--output_dir",
+    outDir,
+    "--output_format",
+    "FLAC",
     "--custom_output_names",
     JSON.stringify({ Instrumental: "instrumental", Vocals: "vocals" }),
     ...extraArgs,
@@ -88,7 +92,9 @@ function runSeparator(
       if (bar < lastBar) firstBarDone = true;
       lastBar = bar;
       onProgress(
-        firstBarDone ? FIRST_BAR_SHARE + bar * (1 - FIRST_BAR_SHARE) : bar * FIRST_BAR_SHARE,
+        firstBarDone
+          ? FIRST_BAR_SHARE + bar * (1 - FIRST_BAR_SHARE)
+          : bar * FIRST_BAR_SHARE,
       );
     });
     child.on("error", reject);
@@ -112,10 +118,12 @@ export async function measureGains(
   instrumental: string,
   vocals: string,
 ): Promise<Gains> {
-  const [o, a, b] = await Promise.all(
-    [source, instrumental, vocals].map(readSamples),
-  );
-  let aa = 0, bb = 0, ab = 0, ao = 0, bo = 0;
+  const [o, a, b] = await Promise.all([source, instrumental, vocals].map(readSamples));
+  let aa = 0,
+    bb = 0,
+    ab = 0,
+    ao = 0,
+    bo = 0;
   for (let i = 0; i < Math.min(o.length, a.length, b.length); i++) {
     aa += a[i] * a[i];
     bb += b[i] * b[i];
@@ -140,7 +148,21 @@ export const SAMPLE_RATE = 8000;
 export async function readSamples(file: string) {
   const { stdout } = await run(
     "ffmpeg",
-    ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "f32le", "-"],
+    [
+      "-v",
+      "error",
+      "-i",
+      file,
+      "-map",
+      "0:a:0",
+      "-ac",
+      "1",
+      "-ar",
+      String(SAMPLE_RATE),
+      "-f",
+      "f32le",
+      "-",
+    ],
     { encoding: "buffer", maxBuffer: 2 ** 30 },
   );
   return new Float32Array(

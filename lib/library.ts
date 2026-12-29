@@ -19,8 +19,7 @@ export type Track = {
   sources: Record<string, string>;
 };
 
-export const trackFile = (id: string, ...names: string[]) =>
-  inDir(TRACKS, id, ...names);
+export const trackFile = (id: string, ...names: string[]) => inDir(TRACKS, id, ...names);
 
 export async function getTrack(id: string): Promise<Track | null> {
   return isHashId(id) ? readJson<Track>(trackFile(id, "track.json")) : null;
@@ -28,9 +27,7 @@ export async function getTrack(id: string): Promise<Track | null> {
 
 /** Newest first. */
 export async function listTracks(): Promise<Track[]> {
-  const ids = await readdir(/*turbopackIgnore: true*/ TRACKS).catch(
-    () => [] as string[],
-  );
+  const ids = await readdir(/*turbopackIgnore: true*/ TRACKS).catch(() => [] as string[]);
   const tracks = (await Promise.all(ids.map(getTrack))).filter((t) => t !== null);
   return tracks.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }

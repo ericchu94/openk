@@ -1,11 +1,8 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
-import { findInLibrary, listTracks, type Track } from "@/lib/library";
-import { LIBRARY } from "@/lib/queue-types";
+import { listTracks, type Track } from "@/lib/library";
 import { searchAll, type SourceSearch } from "@/lib/sources";
-import { listLocal, local } from "@/lib/sources/local";
+import { QueueView } from "./queue/view";
 import { Albums, Artists, Section, Songs } from "./results";
-import { SongRow } from "./song-row";
 
 const MAX_SONGS = 50;
 const MAX_CARDS = 12;
@@ -21,48 +18,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 async function Content({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim();
-  return query ? <Search query={query} /> : <Library />;
-}
-
-async function Library() {
-  await connection(); // read the folders on every request
-  const [library, songs] = await Promise.all([listTracks(), listLocal()]);
-  const newSongs = songs.filter((song) => !findInLibrary(library, local.id, song));
-
-  return (
-    <>
-      <Section title="Library">
-        {library.length === 0 ? (
-          <p className="text-foreground/70">
-            Nothing here yet. Search for a song, or put audio files in the{" "}
-            <code>songs/</code> folder.
-          </p>
-        ) : (
-          <ul className="-mx-2">
-            {library.map((track) => (
-              <SongRow
-                key={track.id}
-                title={track.title}
-                artist={track.artist}
-                album={track.album}
-                duration={track.duration}
-                image={track.cover && `/api/tracks/${track.id}/cover`}
-                inLibrary={false}
-                source={LIBRARY}
-                songId={track.id}
-                canPlay
-              />
-            ))}
-          </ul>
-        )}
-      </Section>
-      {newSongs.length > 0 && (
-        <Section title="New in the songs folder">
-          <Songs source={{ id: local.id, canDownload: true }} songs={newSongs} library={library} />
-        </Section>
-      )}
-    </>
-  );
+  return query ? <Search query={query} /> : <QueueView />;
 }
 
 async function Search({ query }: { query: string }) {

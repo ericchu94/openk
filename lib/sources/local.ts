@@ -132,9 +132,6 @@ const publicTrack = (track: LocalTrack): SourceTrack => ({
   image: track.image,
 });
 
-/** Every song in the folder. */
-export const listLocal = async () => (await scan()).map(publicTrack);
-
 const find = async (id: string) =>
   (await scan()).find((track) => track.id === id) ?? null;
 

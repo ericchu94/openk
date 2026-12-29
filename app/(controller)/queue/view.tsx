@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { Entry, QueueState } from "@/lib/queue-types";
 import { STEMS } from "@/lib/stem-player";
 import { formatTime } from "../../format-time";
@@ -8,15 +7,16 @@ import { statusText } from "../../status-text";
 import { send, useQueue } from "../../use-queue";
 import { LiveSlider } from "../live-slider";
 import { AlbumCover, ArtistLink } from "../song-links";
+import { PlaybackButtons } from "../playback-buttons";
+import { Retry } from "./controls";
+import { Timeline } from "./timeline";
 
 const LABELS = { instrumental: "Music", vocals: "Vocals" };
-const BUTTON =
-  "h-11 cursor-pointer rounded-md border border-foreground/25 px-4 text-sm font-medium";
-
-export default function QueuePage() {
+/** What is playing, the mixer, and the history and queue. */
+export function QueueView() {
   const { state, connected } = useQueue();
   if (!state) return <p>Connecting…</p>;
-  const { current, upcoming } = state;
+  const { current } = state;
 
   return (
     <>
@@ -24,25 +24,11 @@ export default function QueuePage() {
       {current ? (
         <NowPlaying state={state} current={current} />
       ) : (
-        <p className="text-foreground/70">Nothing playing. Search for a song to start.</p>
+        <p className="text-foreground/70">Nothing playing. Search above to add a song.</p>
       )}
       <Mixer levels={state.levels} />
       <MatchLyrics on={state.matchLyrics} />
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Up next</h2>
-        {upcoming.length === 0 ? (
-          <p className="text-foreground/70">The queue is empty.</p>
-        ) : (
-          <ol className="space-y-1">
-            {upcoming.map((entry, i) => (
-              <UpNext key={entry.key} entry={entry} isFirst={i === 0} />
-            ))}
-          </ol>
-        )}
-        <Link href="/" className={`${BUTTON} inline-grid place-items-center`}>
-          Add songs
-        </Link>
-      </section>
+      <Timeline {...state} />
     </>
   );
 }
@@ -77,20 +63,7 @@ function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
         />
         <span>{formatTime(current.duration)}</span>
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <button className={BUTTON} onClick={() => send({ type: "seek", position: 0 })}>
-          Restart
-        </button>
-        <button
-          className="h-11 cursor-pointer rounded-md bg-foreground px-4 text-sm font-medium text-background"
-          onClick={() => send({ type: playing ? "pause" : "play" })}
-        >
-          {playing ? "Pause" : "Play"}
-        </button>
-        <button className={BUTTON} onClick={() => send({ type: "skip" })}>
-          Skip
-        </button>
-      </div>
+      <PlaybackButtons playing={playing} />
       {current.status === "error" && <Retry entry={current} />}
     </section>
   );
@@ -139,45 +112,5 @@ function MatchLyrics({ on }: { on: boolean }) {
         className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/25 transition-colors before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-background before:transition-transform checked:bg-foreground checked:before:translate-x-5"
       />
     </label>
-  );
-}
-
-function UpNext({ entry, isFirst }: { entry: Entry; isFirst: boolean }) {
-  const { key, title, status } = entry;
-  return (
-    <li className="flex items-center gap-3 py-1">
-      <AlbumCover song={entry} className="size-12 rounded" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{title}</p>
-        <p className="truncate text-sm text-foreground/70">
-          <ArtistLink song={entry} /> · {statusText(entry)}
-        </p>
-      </div>
-      {status === "error" && <Retry entry={entry} />}
-      {!isFirst && (
-        <button
-          onClick={() => send({ type: "playNext", key })}
-          aria-label={`Play ${title} next`}
-          className="size-11 shrink-0 cursor-pointer rounded-md text-xl hover:bg-foreground/5"
-        >
-          ↑
-        </button>
-      )}
-      <button
-        onClick={() => send({ type: "remove", key })}
-        aria-label={`Remove ${title}`}
-        className="size-11 shrink-0 cursor-pointer rounded-md text-xl hover:bg-foreground/5"
-      >
-        ×
-      </button>
-    </li>
-  );
-}
-
-function Retry({ entry }: { entry: Entry }) {
-  return (
-    <button className={BUTTON} onClick={() => send({ type: "retry", key: entry.key })}>
-      Try again
-    </button>
   );
 }

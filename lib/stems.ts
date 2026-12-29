@@ -1,13 +1,7 @@
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { inDir, readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
-import {
-  measureGains,
-  MODEL,
-  separateStems,
-  type Device,
-  type Gains,
-} from "./separator";
+import { measureGains, MODEL, separateStems, type Device, type Gains } from "./separator";
 
 export type Stem = "instrumental" | "vocals";
 
@@ -18,11 +12,9 @@ type Info = { seconds: number; device: Device; gains: Gains };
 export type StemsResult = Info & { version: number };
 
 // Each model gets its own folder, so trying another one keeps earlier results.
-const stemsDir = (id: string) =>
-  trackFile(id, "stems", MODEL.replace(/\.[^.]+$/, ""));
+const stemsDir = (id: string) => trackFile(id, "stems", MODEL.replace(/\.[^.]+$/, ""));
 
-export const stemFile = (id: string, stem: Stem) =>
-  inDir(stemsDir(id), `${stem}.flac`);
+export const stemFile = (id: string, stem: Stem) => inDir(stemsDir(id), `${stem}.flac`);
 
 export async function getStems(id: string): Promise<StemsResult | null> {
   const file = inDir(stemsDir(id), "info.json");

@@ -48,7 +48,7 @@ export function SongRow({
       : queued
         ? `In queue · ${statusText(queued)}`
         : inLibrary
-          ? "In library"
+          ? "Downloaded"
           : null;
 
   async function add() {
