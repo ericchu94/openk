@@ -52,11 +52,23 @@ const toAlbum = (item: Item): SourceAlbum => ({
   image: ownImage(item),
 });
 
-const toArtist = (item: Item): SourceArtist => ({
-  id: item.Id,
-  name: item.Name,
-  image: ownImage(item),
-});
+/** Artists without a picture get the cover of their newest album, or one they appear on. */
+const toArtist = (item: Item, albums: Item[], tracks: Item[]): SourceArtist => {
+  const covers = () => [
+    ...albums
+      .filter((album) => album.AlbumArtists?.some(({ Id }) => Id === item.Id))
+      .sort((a, b) => (b.ProductionYear ?? 0) - (a.ProductionYear ?? 0))
+      .map(ownImage),
+    ...tracks
+      .filter((track) => track.ArtistItems?.some(({ Id }) => Id === item.Id))
+      .map((track) => toTrack(track).image),
+  ];
+  return {
+    id: item.Id,
+    name: item.Name,
+    image: ownImage(item) ?? covers().find((image) => image !== null) ?? null,
+  };
+};
 
 /** Returns null if Jellyfin isn't set up. */
 export function createJellyfin(url?: string, apiKey?: string): Source | null {
@@ -108,7 +120,7 @@ export function createJellyfin(url?: string, apiKey?: string): Source | null {
     return {
       tracks: tracks.map(toTrack),
       albums: albums.map(toAlbum),
-      artists: artists.map(toArtist),
+      artists: artists.map((artist) => toArtist(artist, albums, tracks)),
     };
   }
 
@@ -152,7 +164,7 @@ export function createJellyfin(url?: string, apiKey?: string): Source | null {
         find("Audio", { artistIds: id, sortBy: "SortName", limit: "200" }),
       ]);
       return {
-        artist: toArtist(found),
+        artist: toArtist(found, albums, tracks),
         albums: albums.map(toAlbum),
         tracks: tracks.map(toTrack),
       };
