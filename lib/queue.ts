@@ -5,6 +5,7 @@ import { addToHistory, getHistory, removeFromHistory } from "./history";
 import { addTrack, findInLibrary, getTrack, listTracks } from "./library";
 import { getLyrics, getMatchedLyrics } from "./lyrics";
 import type { Command, Entry, QueueState } from "./queue-types";
+import { pickRandomSong } from "./random-song";
 import { getSource } from "./sources";
 import { ensureStems, getStems } from "./stems";
 
@@ -22,6 +23,7 @@ type Listener = (state: QueueState) => void;
 class Queue {
   private listeners = new Set<Listener>();
   private preparing = false;
+  private picking = false;
   private reload: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<unknown> = Promise.resolve();
   private goingBack: Promise<void> = Promise.resolve();
@@ -38,6 +40,7 @@ class Queue {
       seek: { id: 0, position: 0 },
       levels: { instrumental: 100, vocals: 0 },
       matchLyrics: true,
+      autoplay: true,
       libraryVersion: 0,
       historyVersion: 0,
       ...saved,
@@ -49,6 +52,7 @@ class Queue {
     }
     onMusicChanged(() => queue.musicChanged());
     void queue.prepare();
+    if (queue.state.current) void queue.pickNext();
     return queue;
   }
 
@@ -83,6 +87,7 @@ class Queue {
 
   async run(command: Command) {
     const { state } = this;
+    const { current: before, playing } = state;
     switch (command.type) {
       case "add":
         await this.add(command.source, command.songId);
@@ -96,6 +101,7 @@ class Queue {
       case "playNext": {
         const entry = state.upcoming.find((e) => e.key === command.key);
         if (entry) {
+          entry.random = false;
           state.upcoming = [entry, ...state.upcoming.filter((e) => e !== entry)];
         }
         break;
@@ -129,6 +135,10 @@ class Queue {
       case "matchLyrics":
         state.matchLyrics = command.on;
         break;
+      case "autoplay":
+        state.autoplay = command.on;
+        if (!command.on) state.upcoming = state.upcoming.filter((e) => !e.random);
+        break;
       case "position":
         if (state.current?.key !== command.key) return;
         state.position = command.position;
@@ -137,6 +147,40 @@ class Queue {
     }
     this.changed();
     void this.prepare();
+    // Turning it on with nothing playing starts a song.
+    const turnedOn = command.type === "autoplay" && command.on;
+    if (state.current || before || turnedOn) void this.pickNext(playing || turnedOn);
+  }
+
+  /**
+   * Queues a random song if nothing is up next, early enough to prepare it while the
+   * current one plays. If that one has already ended, the random song takes its place.
+   */
+  private async pickNext(playing = this.state.playing, onlyPrepared = false) {
+    const { state } = this;
+    const isNeeded = () => state.autoplay && state.upcoming.length === 0;
+    if (this.picking || !isNeeded()) return;
+    this.picking = true;
+    try {
+      const avoid = state.current ? [state.current] : [];
+      const song = await pickRandomSong(avoid, { onlyPrepared });
+      const entry = song && (await createEntry(song.source, song.songId));
+      // Something may have been queued in the meantime.
+      if (!entry || !isNeeded()) return;
+      state.upcoming.push({ ...entry, random: true });
+      if (!state.current) {
+        this.next();
+        state.playing = playing;
+      }
+      this.changed();
+      void this.prepare();
+    } catch (error) {
+      console.error("Couldn't pick a random song.", error);
+    } finally {
+      this.picking = false;
+    }
+    // The song may have started right away, which leaves nothing after it again.
+    if (state.current?.random && isNeeded()) void this.pickNext();
   }
 
   private entries() {
@@ -145,7 +189,9 @@ class Queue {
 
   private async add(source: string, songId: string) {
     const entry = await createEntry(source, songId);
-    this.state.upcoming.push(entry);
+    // Goes ahead of a random song, which is only there in case nothing else is.
+    const random = this.state.upcoming.findIndex((e) => e.random);
+    this.state.upcoming.splice(random < 0 ? Infinity : random, 0, entry);
     if (!this.state.current) {
       this.next();
       this.state.playing = true;
@@ -177,7 +223,7 @@ class Queue {
     const entry = await createEntry(last.source, last.songId);
     await removeFromHistory(last.key);
     state.historyVersion++;
-    if (state.current) state.upcoming.unshift(state.current);
+    if (state.current) state.upcoming.unshift({ ...state.current, random: false });
     state.current = { ...entry, playedAt: last.playedAt };
     state.position = 0;
     state.playing = true;
@@ -244,6 +290,14 @@ class Queue {
     } catch (error) {
       console.error(`Couldn't prepare ${entry.title}.`, error);
       update({ status: "error" });
+      // Nobody asked for this one, so replace it with a song that is sure to work.
+      if (entry.random) {
+        const { playing } = this.state;
+        if (this.state.current === entry) this.next();
+        else this.state.upcoming = this.state.upcoming.filter((e) => e !== entry);
+        this.changed();
+        void this.pickNext(playing, true);
+      }
     }
   }
 }

@@ -80,6 +80,7 @@ function parseCommand(body: Record<string, unknown> | null): Command | null {
         ? { type, key, position }
         : null;
     case "matchLyrics":
+    case "autoplay":
       return typeof on === "boolean" ? { type, on } : null;
     case "level":
       return (stem === "instrumental" || stem === "vocals") && isNumber(value)

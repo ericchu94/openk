@@ -18,6 +18,8 @@ export type Entry = {
   stems: StemsResult | null;
   /** When it was last played, if "previous" brought it back from the history. */
   playedAt?: string;
+  /** Picked by openk because nothing else was up next. */
+  random?: boolean;
 };
 
 /** A song in the history. `playedAt` is when it finished or was skipped. */
@@ -40,6 +42,8 @@ export type QueueState = {
   levels: Record<Stem, number>;
   /** Whether to choose lyrics by how well they fit the vocals. */
   matchLyrics: boolean;
+  /** Whether to pick a random song when nothing is up next. */
+  autoplay: boolean;
   /** Goes up when the library or a source has new music, so pages know to reload. */
   libraryVersion: number;
   /** Goes up when a song is added to the history, which is loaded separately. */
@@ -52,7 +56,7 @@ export type Command =
   | { type: "play" | "pause" | "skip" | "previous" }
   | { type: "seek"; position: number }
   | { type: "level"; stem: Stem; value: number }
-  | { type: "matchLyrics"; on: boolean }
+  | { type: "matchLyrics" | "autoplay"; on: boolean }
   /** Sent by the player. The key stops a late message from affecting the next song. */
   | { type: "position"; key: string; position: number }
   | { type: "ended"; key: string };

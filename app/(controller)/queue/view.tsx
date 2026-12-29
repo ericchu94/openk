@@ -27,7 +27,20 @@ export function QueueView() {
         <p className="text-foreground/70">Nothing playing. Search above to add a song.</p>
       )}
       <Mixer levels={state.levels} />
-      <MatchLyrics on={state.matchLyrics} />
+      <div className="space-y-4">
+        <Switch
+          label="Match lyrics to the vocals"
+          detail="Uses the lyrics timed closest to the singing. Turn off if a song gets worse."
+          on={state.matchLyrics}
+          onChange={(on) => send({ type: "matchLyrics", on })}
+        />
+        <Switch
+          label="Keep playing"
+          detail="Picks a random song when nothing is up next."
+          on={state.autoplay}
+          onChange={(on) => send({ type: "autoplay", on })}
+        />
+      </div>
       <Timeline {...state} />
     </>
   );
@@ -95,20 +108,28 @@ function Mixer({ levels }: { levels: QueueState["levels"] }) {
   );
 }
 
-function MatchLyrics({ on }: { on: boolean }) {
+function Switch({
+  label,
+  detail,
+  on,
+  onChange,
+}: {
+  label: string;
+  detail: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4">
       <span>
-        <span className="block font-medium">Match lyrics to the vocals</span>
-        <span className="block text-sm text-foreground/70">
-          Uses the lyrics timed closest to the singing. Turn off if a song gets worse.
-        </span>
+        <span className="block font-medium">{label}</span>
+        <span className="block text-sm text-foreground/70">{detail}</span>
       </span>
       <input
         type="checkbox"
         role="switch"
         checked={on}
-        onChange={(e) => send({ type: "matchLyrics", on: e.target.checked })}
+        onChange={(e) => onChange(e.target.checked)}
         className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/25 transition-colors before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-background before:transition-transform checked:bg-foreground checked:before:translate-x-5"
       />
     </label>

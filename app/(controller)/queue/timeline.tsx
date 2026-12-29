@@ -138,7 +138,8 @@ function UpNext({ entry, isFirst }: { entry: Entry; isFirst: boolean }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{title}</p>
         <p className="truncate text-sm text-foreground/70">
-          <ArtistLink song={entry} /> · {statusText(entry)}
+          <ArtistLink song={entry} /> · {entry.random && "Random pick · "}
+          {statusText(entry)}
         </p>
       </div>
       {status === "error" && <Retry entry={entry} />}
