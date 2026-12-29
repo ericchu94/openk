@@ -44,5 +44,6 @@ next-env.d.ts
 /*.flac
 /models/
 /output/
+/lyrics/
 /songs/*
 !/songs/.gitkeep

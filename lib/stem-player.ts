@@ -47,6 +47,12 @@ export class StemPlayer {
     return Math.min(this.duration, Math.max(0, this.offset + played));
   }
 
+  /** What the listener hears right now, which lags behind on e.g. Bluetooth headphones. */
+  get heardPosition() {
+    const delay = this.playing ? (this.context.outputLatency ?? 0) : 0;
+    return Math.max(0, this.position - delay);
+  }
+
   play() {
     if (this.playing) return;
     if (this.offset >= this.duration) this.offset = 0;

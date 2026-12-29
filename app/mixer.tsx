@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Song } from "@/lib/songs";
 import { STEMS, StemPlayer, type Stem } from "@/lib/stem-player";
 import { formatTime } from "./format-time";
+import { Karaoke } from "./karaoke";
 
 const LABELS: Record<Stem, string> = {
   instrumental: "Instrumental",
@@ -44,7 +45,7 @@ export function Mixer({
     let frame = requestAnimationFrame(function tick() {
       const current = player.current;
       if (!current) return;
-      setPosition(current.position);
+      setPosition(current.heardPosition);
       if (current.position >= current.duration) {
         current.pause();
         setPlaying(false);
@@ -92,10 +93,11 @@ export function Mixer({
     setPlaying(current.playing);
   }
 
-  function seek(seconds: number) {
+  // Kept stable so lyric lines don't all re-render on every frame.
+  const seek = useCallback((seconds: number) => {
     player.current?.seek(seconds);
     setPosition(seconds);
-  }
+  }, []);
 
   return (
     <section aria-label="Mixer" className="space-y-5 rounded-md bg-foreground/5 p-4">
@@ -124,6 +126,12 @@ export function Mixer({
           {duration !== null && ` / ${formatTime(duration)}`}
         </span>
       </div>
+
+      <Karaoke
+        name={name}
+        position={position}
+        onSeek={duration === null ? undefined : seek}
+      />
 
       <div className="flex justify-center gap-12">
         {STEMS.map((stem) => (

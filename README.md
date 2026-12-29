@@ -29,5 +29,10 @@ unset, or a GPU run fails, the app uses the CPU.
 3. Click **Separate vocals**, then use the faders to mix the two tracks. They are
    saved to `output/<song>/` as `instrumental.wav` and `vocals.wav`.
 
+Lyrics come from [LRCLIB](https://lrclib.net) and highlight as they are sung. The app
+looks a song up by the title, artist, album and length in the file, so the `.wav` needs
+title and artist tags (ffmpeg keeps them when converting). Lyrics are saved to
+`lyrics/`; delete a file there to fetch it again.
+
 The first run downloads the model (64 MB) into `models/`. To try another model,
 change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.

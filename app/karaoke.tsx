@@ -1,0 +1,119 @@
+"use client";
+
+import { memo, useEffect, useRef, useState } from "react";
+import type { LyricLine, Lyrics, LyricWord } from "@/lib/lyrics";
+
+export function Karaoke({
+  name,
+  position,
+  onSeek,
+}: {
+  name: string;
+  position: number;
+  /** Omitted until the tracks are loaded. */
+  onSeek?: (seconds: number) => void;
+}) {
+  const [lyrics, setLyrics] = useState<Lyrics | null>(null);
+  const [message, setMessage] = useState("Finding lyrics…");
+  const panel = useRef<HTMLDivElement>(null);
+  const activeLine = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/lyrics?name=${encodeURIComponent(name)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error);
+        setLyrics(body);
+        if (!body) setMessage("No synced lyrics found for this song.");
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setMessage(e.message);
+      });
+    return () => controller.abort();
+  }, [name]);
+
+  const active = lyrics
+    ? lyrics.lines.findLastIndex((line) => line.start <= position)
+    : -1;
+
+  // Scrolls only the panel. scrollIntoView would move the whole page.
+  useEffect(() => {
+    const box = panel.current;
+    if (!box) return;
+    const line = activeLine.current;
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({
+      top: line ? line.offsetTop - (box.clientHeight - line.offsetHeight) / 2 : 0,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [active]);
+
+  if (!lyrics) return <p className="text-sm text-foreground/70">{message}</p>;
+
+  return (
+    <div
+      ref={panel}
+      role="region"
+      aria-label="Lyrics"
+      lang={lyrics.language ?? undefined}
+      className="relative h-72 overflow-y-auto py-28 text-center text-xl font-semibold [mask-image:linear-gradient(transparent,black_25%,black_75%,transparent)] [scrollbar-width:none] sm:text-2xl"
+    >
+      {lyrics.lines.map((line, i) => (
+        <Line
+          key={i}
+          ref={i === active ? activeLine : undefined}
+          line={line}
+          // Only the active line changes from frame to frame.
+          position={i === active ? position : null}
+          onSeek={onSeek}
+        />
+      ))}
+    </div>
+  );
+}
+
+const Line = memo(function Line({
+  line,
+  position,
+  onSeek,
+  ref,
+}: {
+  line: LyricLine;
+  position: number | null;
+  onSeek?: (seconds: number) => void;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      // The position slider does the same job without 40 extra tab stops.
+      tabIndex={-1}
+      disabled={!onSeek}
+      aria-current={position !== null || undefined}
+      onClick={() => onSeek?.(line.start)}
+      className="block w-full cursor-pointer px-2 py-2 break-keep text-foreground/35 transition-colors enabled:hover:text-foreground/60 disabled:cursor-default"
+    >
+      {position === null
+        ? line.words.map((word) => word.text).join("")
+        : line.words.map((word, i) => (
+            <span key={i} style={sungStyle(word, position)}>
+              {word.text}
+            </span>
+          ))}
+    </button>
+  );
+});
+
+/** Fills a word with colour from left to right as it is sung. */
+function sungStyle({ start, end }: LyricWord, position: number): React.CSSProperties {
+  const sung = Math.min(1, Math.max(0, (position - start) / Math.max(end - start, 0.01)));
+  const edge = `${sung * 100}%`;
+  return {
+    backgroundImage: `linear-gradient(to right, var(--foreground) ${edge}, transparent ${edge})`,
+    backgroundClip: "text",
+    WebkitBackgroundClip: "text",
+  };
+}
