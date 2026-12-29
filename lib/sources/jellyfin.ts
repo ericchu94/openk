@@ -89,28 +89,33 @@ export function createJellyfin(url?: string, apiKey?: string): Source | null {
     return found?.Type === type ? found : null;
   }
 
+  const sortBy = "SortName";
+
+  async function everything(allArtists: Promise<Item[]>) {
+    const [tracks, albums, artists] = await Promise.all([
+      find("Audio", { sortBy }),
+      find("MusicAlbum", { sortBy }),
+      allArtists,
+    ]);
+    return {
+      tracks: tracks.map(toTrack),
+      albums: albums.map(toAlbum),
+      artists: artists.map(toArtist),
+    };
+  }
+
   return {
     id: "jellyfin",
     name: "Jellyfin",
 
+    // Only artists with their own albums. Guests and collaborations would clutter the list,
+    // but can still be found by searching.
+    library: () => everything(items("/Artists/AlbumArtists", { sortBy })),
+
     // Jellyfin's own search only looks at titles, so "artist song" finds nothing. Personal
     // libraries are small enough to load a list of everything and search that instead.
-    async search(query) {
-      const sortBy = "SortName";
-      const [tracks, albums, artists] = await Promise.all([
-        find("Audio", { sortBy }),
-        find("MusicAlbum", { sortBy }),
-        find("MusicArtist", { sortBy }),
-      ]);
-      return filterLibrary(
-        {
-          tracks: tracks.map(toTrack),
-          albums: albums.map(toAlbum),
-          artists: artists.map(toArtist),
-        },
-        query,
-      );
-    },
+    search: async (query) =>
+      filterLibrary(await everything(find("MusicArtist", { sortBy })), query),
 
     async track(id) {
       const found = await item(id, "Audio");

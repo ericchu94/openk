@@ -24,6 +24,7 @@ export type SourceAlbum = {
 
 export type SourceArtist = { id: string; name: string; image: string | null };
 
+/** Search results, or everything a source has. */
 export type SearchResults = {
   tracks: SourceTrack[];
   albums: SourceAlbum[];
@@ -42,6 +43,11 @@ export interface Source {
     albums: SourceAlbum[];
     tracks: SourceTrack[];
   } | null>;
+  /**
+   * All songs, albums and album artists, sorted by name, for browsing. Leave this out for catalogs too big
+   * to list, such as Spotify or YouTube.
+   */
+  library?(): Promise<SearchResults>;
   /** A JPEG. */
   image(id: string): Promise<Buffer | null>;
   /**
