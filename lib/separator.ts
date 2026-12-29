@@ -1,0 +1,137 @@
+import { execFile, spawn } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+
+const MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx";
+const MODEL_DIR = path.join(process.cwd(), "models");
+
+export type Device = "gpu" | "cpu";
+type OnProgress = (progress: number) => void;
+
+/** Writes instrumental.wav and vocals.wav into `outDir`, and returns the device that was used. */
+export async function separateStems(
+  source: string,
+  outDir: string,
+  onProgress: OnProgress,
+  onFallback: () => void,
+): Promise<Device> {
+  const gpuDir = process.env.OPENK_GPU_DIR;
+  if (gpuDir) {
+    try {
+      await separateOnGpu(gpuDir, source, outDir, onProgress);
+      return "gpu";
+    } catch (error) {
+      console.warn("GPU separation failed, using the CPU instead.", error);
+      onFallback();
+    }
+  }
+  await runSeparator("audio-separator", source, outDir, MODEL_DIR, [], onProgress);
+  return "cpu";
+}
+
+/** Runs the Windows DirectML install from WSL, which needs Windows-style paths. */
+async function separateOnGpu(
+  gpuDir: string,
+  source: string,
+  outDir: string,
+  onProgress: OnProgress,
+) {
+  const windowsPath = async (p: string) =>
+    (await run("wslpath", ["-w", p])).stdout.trimEnd();
+  await runSeparator(
+    `${gpuDir}/venv/Scripts/audio-separator.exe`,
+    await windowsPath(source),
+    await windowsPath(outDir),
+    `${await windowsPath(gpuDir)}\\models`,
+    ["--use_directml"],
+    onProgress,
+  );
+}
+
+// Matches audio-separator's progress bar, e.g. "25%|██▌       | 2/8 [00:03<00:11,  1.99s/it]".
+// The "it" unit tells it apart from the model download bar, which counts bytes.
+const PROGRESS = /\|\s*(\d+)\/(\d+) \[[^\]]*(?:it\/s|s\/it)/g;
+
+function runSeparator(
+  command: string,
+  source: string,
+  outDir: string,
+  modelDir: string,
+  extraArgs: string[],
+  onProgress: OnProgress,
+) {
+  const args = [
+    source,
+    "--model_filename", MODEL,
+    "--model_file_dir", modelDir,
+    "--output_dir", outDir,
+    "--output_format", "WAV",
+    "--custom_output_names",
+    JSON.stringify({ Instrumental: "instrumental", Vocals: "vocals" }),
+    ...extraArgs,
+  ];
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"] });
+    let log = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      log = (log + chunk).slice(-4000);
+      const last = [...log.matchAll(PROGRESS)].at(-1);
+      if (last) onProgress(Number(last[1]) / Number(last[2]));
+    });
+    child.on("error", reject);
+    child.on("close", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`audio-separator exited with code ${code}\n${log}`)),
+    );
+  });
+}
+
+export type Gains = { instrumental: number; vocals: number };
+
+/**
+ * audio-separator scales each stem separately to avoid clipping, which shifts the balance
+ * between them. This finds the gains that restore the original balance: a least-squares fit
+ * of the two stems to the original, scaled so the louder gain is 1 and nothing clips.
+ */
+export async function measureGains(
+  source: string,
+  instrumental: string,
+  vocals: string,
+): Promise<Gains> {
+  const [o, a, b] = await Promise.all(
+    [source, instrumental, vocals].map(readSamples),
+  );
+  let aa = 0, bb = 0, ab = 0, ao = 0, bo = 0;
+  for (let i = 0; i < Math.min(o.length, a.length, b.length); i++) {
+    aa += a[i] * a[i];
+    bb += b[i] * b[i];
+    ab += a[i] * b[i];
+    ao += a[i] * o[i];
+    bo += b[i] * o[i];
+  }
+  const det = aa * bb - ab * ab;
+  const gainA = (ao * bb - bo * ab) / det;
+  const gainB = (bo * aa - ao * ab) / det;
+  // One stem can be silent, which leaves nothing to balance.
+  if (!(gainA > 0 && gainB > 0 && Number.isFinite(gainA + gainB))) {
+    return { instrumental: 1, vocals: 1 };
+  }
+  const max = Math.max(gainA, gainB);
+  return { instrumental: gainA / max, vocals: gainB / max };
+}
+
+/** Low-rate mono samples: plenty for comparing levels, and small enough for long songs. */
+async function readSamples(file: string) {
+  const { stdout } = await run(
+    "ffmpeg",
+    ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+    { encoding: "buffer", maxBuffer: 2 ** 30 },
+  );
+  return new Float32Array(
+    stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~3)),
+  );
+}

@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# openk
 
-## Getting Started
+Splits songs into vocals and instrumental, locally, using
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator).
 
-First, run the development server:
+## Setup
+
+Needs Node, ffmpeg and pipx (`yay -S python-pipx`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+pipx install 'audio-separator[cpu]==0.49.2' \
+  --pip-args='--extra-index-url https://download.pytorch.org/whl/cpu'
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`audio-separator` must be on your `PATH`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### GPU (optional, WSL with an AMD or Intel GPU)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set `OPENK_GPU_DIR` in `.env.local` to the WSL path of a Windows folder that has a
+Python 3.12 venv in `venv/` with `audio-separator[dml]==0.49.2` installed. If it is
+unset, or a GPU run fails, the app uses the CPU.
 
-## Learn More
+## Use
 
-To learn more about Next.js, take a look at the following resources:
+1. Put `.wav` files in `songs/`. To convert a FLAC:
+   `ffmpeg -i song.flac -map 0:a -c:a pcm_s16le songs/song.wav`
+2. Run `npm run dev` and open http://localhost:3000.
+3. Click **Separate vocals**, then use the faders to mix the two tracks. They are
+   saved to `output/<song>/` as `instrumental.wav` and `vocals.wav`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The first run downloads the model (64 MB) into `models/`. To try another model,
+change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.
