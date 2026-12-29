@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
+import { toSeparable } from "./convert";
 import { inDir, readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
 import { measureGains, MODEL, separateStems, type Device, type Gains } from "./separator";
@@ -31,18 +32,19 @@ export async function ensureStems(
   if (existing) return existing;
 
   const started = performance.now();
-  const source = trackFile(track.id, track.audio);
   const parent = trackFile(track.id, "stems");
   await mkdir(parent, { recursive: true });
   // Work in a temp folder, then rename, so a failed run never leaves partial results.
   const tmp = await mkdtemp(inDir(parent, ".tmp-"));
   try {
+    const source = await toSeparable(trackFile(track.id, track.audio), tmp);
     const device = await separateStems(source, tmp, onProgress);
     const gains = await measureGains(
       source,
       inDir(tmp, "instrumental.flac"),
       inDir(tmp, "vocals.flac"),
     );
+    await rm(inDir(tmp, "source.flac"), { force: true });
     const seconds = (performance.now() - started) / 1000;
     const info: Info = { seconds, device, gains };
     await writeJson(inDir(tmp, "info.json"), info);
