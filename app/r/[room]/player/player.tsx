@@ -56,10 +56,10 @@ export function Player({ address }: { address: string }) {
         {!state || !current ? (
           <div className="m-auto space-y-4 px-6 text-center">
             <h1 className="text-6xl font-semibold tracking-tight">openk</h1>
-            <p className="text-2xl text-white/80">
+            <p className="text-xl text-balance text-white/80 @2xl:text-2xl">
               {state ? "Scan to pick a song on your phone" : "Connecting…"}
             </p>
-            <QrCode url={url} className="mx-auto size-64" />
+            <QrCode url={url} className="mx-auto size-[min(16rem,35dvh)]" />
           </div>
         ) : current.status === "ready" ? (
           <NowPlaying
@@ -75,25 +75,24 @@ export function Player({ address }: { address: string }) {
         ) : (
           <Preparing entry={current} />
         )}
-        <footer className="flex items-center justify-between gap-6 px-8 py-5 text-lg text-white/80">
-          <p className="min-w-0 truncate">
-            {next && (
-              <>
-                Up next: <span className="font-medium text-white">{next.title}</span> ·{" "}
-                {next.artist}
-              </>
-            )}
-          </p>
-          <div className="flex shrink-0 items-center gap-6">
+        <footer className="flex flex-col gap-3 px-5 py-4 text-base text-white/80 @2xl:flex-row @2xl:items-center @2xl:gap-6 @2xl:px-8 @2xl:py-5 @2xl:text-lg">
+          {next && (
+            <p className="min-w-0 truncate">
+              Up next: <span className="font-medium text-white">{next.title}</span> ·{" "}
+              {next.artist}
+            </p>
+          )}
+          <div className="flex shrink-0 items-center justify-between gap-6 @2xl:ml-auto">
             {connected ? (
               <>
-                <p className="text-right">
+                <p className="@2xl:text-right">
                   Room <span className="font-mono text-white">{room}</span>
-                  <span className="block text-base">
+                  <span className="block text-sm @2xl:text-base">
                     {address.replace(/^https?:\/\//, "")}
                   </span>
                 </p>
-                {current && <QrCode url={url} className="size-20" />}
+                {/* No room for it on a phone, where the songs page has a Share button. */}
+                {current && <QrCode url={url} className="hidden size-20 @2xl:block" />}
               </>
             ) : (
               <p>Reconnecting…</p>
@@ -109,13 +108,26 @@ export function Player({ address }: { address: string }) {
         </footer>
       </Screen>
       {/* The phone controller in a frame, so it can move between pages without
-        interrupting the music. Once opened it stays loaded, to keep its place. */}
+        interrupting the music. Once opened it stays loaded, to keep its place. It's
+        beside the lyrics on wide screens, and covers them on phones. */}
       {panel !== "unopened" && (
-        <iframe
-          src={`/r/${room}`}
-          title="Songs and queue"
-          className={`w-105 max-w-[50vw] shrink-0 border-l border-white/20 bg-background ${panel === "open" ? "" : "hidden"}`}
-        />
+        <div
+          className={`fixed inset-0 z-10 flex flex-col bg-black md:static md:w-105 md:max-w-[50vw] md:shrink-0 md:border-l md:border-white/20 ${panel === "open" ? "" : "hidden"}`}
+        >
+          <iframe
+            src={`/r/${room}`}
+            title="Songs and queue"
+            className="min-h-0 w-full flex-1 bg-background"
+          />
+          <div className="p-3 md:hidden">
+            <button
+              onClick={() => setPanel("closed")}
+              className="w-full cursor-pointer rounded-md border border-white/40 py-2.5 text-base font-medium text-white"
+            >
+              Back to lyrics
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -129,7 +141,7 @@ function Screen({
   children: React.ReactNode;
 }) {
   return (
-    <main className="relative isolate flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-black text-white [--foreground:#fff]">
+    <main className="@container relative isolate flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-black text-white [--foreground:#fff]">
       {image && (
         <Image
           src={image}
@@ -146,18 +158,20 @@ function Screen({
 
 function Title({ entry }: { entry: Entry }) {
   return (
-    <div className="min-w-0">
-      <h1 className="truncate text-3xl font-semibold">{entry.title}</h1>
-      <p className="truncate text-xl text-white/80">{entry.artist}</p>
-    </div>
+    <h1 className="line-clamp-2 text-2xl font-semibold text-balance @2xl:text-3xl">
+      {entry.title}
+    </h1>
   );
 }
 
 function Preparing({ entry }: { entry: Entry }) {
   return (
     <div className="m-auto w-full max-w-xl space-y-6 px-6 text-center">
-      <Title entry={entry} />
-      <p className="text-xl tabular-nums">
+      <div>
+        <Title entry={entry} />
+        <p className="truncate text-lg text-white/80 @2xl:text-xl">{entry.artist}</p>
+      </div>
+      <p className="text-lg text-balance tabular-nums @2xl:text-xl">
         {entry.status === "error"
           ? "Couldn't prepare this song. Skip it or try again on your phone."
           : statusText(entry)}
@@ -271,12 +285,15 @@ function NowPlaying({
 
   return (
     <>
-      <header className="flex items-end justify-between gap-6 px-8 pt-8">
+      <header className="px-5 pt-5 @2xl:px-8 @2xl:pt-8">
         <Title entry={entry} />
-        <p className="shrink-0 text-xl tabular-nums text-white/80">
-          {!playing && "Paused · "}
-          {formatTime(position)} / {formatTime(entry.duration)}
-        </p>
+        <div className="flex justify-between gap-6 text-base text-white/80 @2xl:text-xl">
+          <p className="min-w-0 truncate">{entry.artist}</p>
+          <p className="shrink-0 tabular-nums">
+            {!playing && "Paused · "}
+            {formatTime(position)} / {formatTime(entry.duration)}
+          </p>
+        </div>
       </header>
       {error ? (
         <p role="alert" className="m-auto text-xl">
@@ -292,7 +309,7 @@ function NowPlaying({
           />
         )
       )}
-      <div className="mx-8 h-1 overflow-hidden rounded-full bg-white/20">
+      <div className="mx-5 h-1 shrink-0 @2xl:mx-8 overflow-hidden rounded-full bg-white/20">
         <div
           className="h-full bg-white"
           style={{ width: `${Math.min(100, (position / entry.duration) * 100)}%` }}

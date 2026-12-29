@@ -53,7 +53,12 @@ export function Karaoke({
     });
   }, [active]);
 
-  if (!lyrics) return <p className="m-auto text-2xl text-foreground/70">{message}</p>;
+  if (!lyrics)
+    return (
+      <p className="m-auto px-5 text-center text-xl text-balance @2xl:text-2xl text-foreground/70">
+        {message}
+      </p>
+    );
 
   return (
     <div
@@ -61,7 +66,7 @@ export function Karaoke({
       role="region"
       aria-label="Lyrics"
       lang={lyrics.language ?? undefined}
-      className="relative min-h-0 flex-1 overflow-y-auto px-8 text-center text-[clamp(1.75rem,4.5vw,4.5rem)] leading-tight font-semibold [mask-image:linear-gradient(transparent,black_25%,black_75%,transparent)] [scrollbar-width:none]"
+      className="relative min-h-0 flex-1 overflow-y-auto px-3 text-center text-[clamp(1.75rem,4.5vw,4.5rem)] leading-tight font-semibold @2xl:px-8 portrait:text-[clamp(1.75rem,6cqw,4.5rem)] [mask-image:linear-gradient(transparent,black_25%,black_75%,transparent)] [scrollbar-width:none]"
     >
       {/* Padding on the panel itself would stop it from shrinking to fit the screen. */}
       <div className="py-[40vh]">
@@ -98,7 +103,7 @@ const Line = memo(function Line({
       tabIndex={-1}
       aria-current={position !== null || undefined}
       onClick={() => onSeek(line.start)}
-      className="block w-full cursor-pointer px-2 py-[0.4em] break-keep text-foreground/35 transition-colors hover:text-foreground/60"
+      className="block w-full cursor-pointer px-2 py-[0.4em] text-balance break-keep text-foreground/35 transition-colors hover:text-foreground/60"
     >
       {position === null
         ? line.words.map((word) => word.text).join("")
