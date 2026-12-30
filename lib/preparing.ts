@@ -1,9 +1,10 @@
 import { musicChanged } from "./changes";
 import { addTrack, getTrack } from "./library";
-import { getAlignedLyrics, getLyrics, getMatchedLyrics } from "./lyrics";
+import { getLyrics, getMatchedLyrics } from "./lyrics";
 import type { Queue } from "./queue";
 import type { Entry } from "./queue-types";
 import { ensureStems } from "./stems";
+import { timeLyrics } from "./timing-lyrics";
 
 type Waiting = { queue: Queue; entry: Entry; songsBefore: number };
 
@@ -24,6 +25,8 @@ const lastTurn = new WeakMap<Queue, number>();
  * any more.
  */
 export async function prepareSongs(getQueues: () => Queue[]) {
+  // Songs that were prepared earlier may still need this.
+  void timeLyrics(getQueues);
   if (store.openkPreparing) {
     const { entry, stop } = store.openkCurrentSong ?? {};
     if (entry && !isWanted(entry, getQueues())) stop?.abort();
@@ -81,10 +84,6 @@ async function prepare({ queue, entry }: Waiting, getQueues: () => Queue[]) {
     // Fetch these now so they're saved by the time the song plays. It can play without.
     const lyrics = queue.lyricTiming === "original" ? getLyrics : getMatchedLyrics;
     await lyrics(track).catch((error) => console.warn("No lyrics yet.", error));
-    // This is slower, but only needs the CPU, so the next song can go ahead meanwhile.
-    if (queue.lyricTiming === "aligned") {
-      getAlignedLyrics(track).catch((error) => console.warn("No lyrics yet.", error));
-    }
 
     const ready = { status: "ready", progress: 1, trackId, stems } as const;
     queue.update(entry, ready);
@@ -95,6 +94,8 @@ async function prepare({ queue, entry }: Waiting, getQueues: () => Queue[]) {
           other.update(same, ready);
       }
     }
+    // This goes on while the next song is separated.
+    void timeLyrics(getQueues);
   } catch (error) {
     if (stop.signal.aborted) return resume(entry, queue);
     console.error(`Couldn't prepare ${entry.title}.`, error);

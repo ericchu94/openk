@@ -51,6 +51,7 @@ export class Queue {
     const queue = new Queue(state, file, history, prepare);
     // Anything that was underway when the server stopped has to start again.
     for (const entry of queue.entries()) {
+      entry.timingLyrics = false;
       if (entry.status !== "ready" && entry.status !== "error") entry.status = "waiting";
     }
     return queue;
@@ -288,6 +289,13 @@ export class Queue {
     if (progress === entry.progress) return;
     entry.progress = progress;
     this.notify(); // too frequent to save every time
+  }
+
+  showTimingLyrics(trackId: string, isTiming: boolean) {
+    const entries = this.entries().filter((entry) => entry.trackId === trackId);
+    if (entries.length === 0) return;
+    for (const entry of entries) entry.timingLyrics = isTiming;
+    this.notify();
   }
 
   /** Call when a song can't be prepared. */

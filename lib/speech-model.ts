@@ -1,10 +1,11 @@
+import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { constants, setPriority } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
-import { InferenceSession, Tensor } from "onnxruntime-node";
 import { inDir } from "./files";
 import { MODEL_DIR, readSamples } from "./separator";
 
@@ -13,15 +14,15 @@ const MODEL_URL =
   "https://huggingface.co/onnx-community/mms-300m-1130-forced-aligner-ONNX/resolve/main/onnx/model_int8.onnx";
 const MODEL_FILE = inDir(MODEL_DIR, "mms-300m-forced-aligner-int8.onnx");
 
+const SCRIPT = path.join(process.cwd(), "lib", "listen.mjs");
+
+// These match listen.mjs.
 const SAMPLE_RATE = 16_000;
 const SAMPLES_PER_FRAME = 320;
 export const FRAMES_PER_SECOND = SAMPLE_RATE / SAMPLES_PER_FRAME;
 /** What each of the model's outputs stands for. The first four aren't letters. */
 export const LETTERS = "____aienoutsrmkldghybpwcvjzf'qx";
 
-/** Long audio is heard in pieces, which overlap so none starts or ends mid-word. */
-const PIECE = 30 * SAMPLE_RATE;
-const OVERLAP = 4 * SAMPLE_RATE;
 /** Leaves some for the web server, and for separating the next song. */
 const THREADS = 8;
 
@@ -49,51 +50,35 @@ async function getModel() {
   return MODEL_FILE;
 }
 
-/** Works out which letters are sung when. Runs on the CPU, about 8 times faster than playing. */
+/**
+ * Works out which letters are sung when. Runs on the CPU, about 8 times faster than playing,
+ * in a process of its own so the server stays responsive.
+ */
 export async function listen(vocalsFile: string): Promise<Heard> {
+  const model = await getModel();
   const samples = await readSamples(vocalsFile, SAMPLE_RATE);
-  const model = await InferenceSession.create(await getModel(), {
-    intraOpNumThreads: THREADS,
-  });
-  try {
-    const pieces: Float32Array[] = [];
-    const step = PIECE - 2 * OVERLAP;
-    for (let from = 0; from < samples.length; from += step) {
-      const start = Math.max(0, from - OVERLAP);
-      const piece = normalize(samples.slice(start, from + step + OVERLAP));
-      // The last few samples can be too short for the model.
-      if (piece.length < 2 * SAMPLES_PER_FRAME) break;
-      const input = new Tensor("float32", piece, [1, piece.length]);
-      const output = (await model.run({ [model.inputNames[0]]: input }))[
-        model.outputNames[0]
-      ];
-      const skip = ((from - start) / SAMPLES_PER_FRAME) * LETTERS.length;
-      const keep = (step / SAMPLES_PER_FRAME) * LETTERS.length;
-      pieces.push((output.data as Float32Array).slice(skip, skip + keep));
-    }
-    const scores = new Float32Array(pieces.reduce((sum, { length }) => sum + length, 0));
-    let at = 0;
-    for (const piece of pieces) {
-      scores.set(piece, at);
-      at += piece.length;
-    }
-    return { scores: toLogProbabilities(scores) };
-  } finally {
-    await model.release();
-  }
+  const output = await runModel(model, new Uint8Array(samples.buffer));
+  return { scores: toLogProbabilities(new Float32Array(new Uint8Array(output).buffer)) };
 }
 
-/** The model expects samples with an average of 0 and a standard deviation of 1. */
-function normalize(samples: Float32Array) {
-  let sum = 0;
-  let squares = 0;
-  for (const sample of samples) {
-    sum += sample;
-    squares += sample ** 2;
-  }
-  const mean = sum / samples.length;
-  const deviation = Math.sqrt(squares / samples.length - mean ** 2 + 1e-7);
-  return samples.map((sample) => (sample - mean) / deviation);
+function runModel(model: string, samples: Uint8Array) {
+  return new Promise<Buffer>((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, model, String(THREADS)]);
+    // Playing songs and separating the next one matter more.
+    if (child.pid) setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+    const output: Buffer[] = [];
+    let log = "";
+    child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => (log = (log + chunk).slice(-4000)));
+    child.on("error", reject);
+    child.on("close", (code) =>
+      code === 0
+        ? resolve(Buffer.concat(output))
+        : reject(new Error(`The speech model exited with code ${code}\n${log}`)),
+    );
+    child.stdin.on("error", () => {}); // it stopped early, which "close" reports
+    child.stdin.end(samples);
+  });
 }
 
 function toLogProbabilities(scores: Float32Array) {

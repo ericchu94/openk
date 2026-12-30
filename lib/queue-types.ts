@@ -20,6 +20,8 @@ export type Entry = {
   status: "waiting" | "downloading" | "separating" | "ready" | "error";
   /** Separation progress, 0 to 1. */
   progress: number;
+  /** Whether its words are being timed. It can already play. */
+  timingLyrics?: boolean;
   /** Set once the song is ready. */
   trackId: string | null;
   stems: StemsResult | null;

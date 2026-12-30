@@ -71,8 +71,8 @@ Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and
 
 - **Word by word** also listens for each word in the separated vocals. This fixes lyrics
   made for another version of the song, and highlights every word as it's sung. It takes
-  20 to 45 seconds per song on the CPU, in the background, and shows the best match
-  meanwhile. It can't add lines that are missing from the lyrics.
+  20 to 45 seconds per song on the CPU. Queued songs are done ahead of time, and one that
+  plays sooner shows the best match meanwhile. It can't add lines that are missing from the lyrics.
 - **Best match** compares every version it finds with the vocals, and uses the one timed
   best.
 - **As found** uses the first match by name and length.

@@ -82,6 +82,14 @@ export async function getMatchedLyrics(track: Track): Promise<Lyrics | null> {
   });
 }
 
+const ALIGNED = "lyrics-aligned.json";
+
+/** Whether getAlignedLyrics can answer right away. */
+export async function hasAlignedLyrics(id: string) {
+  const saved = await readJson<Saved>(trackFile(id, ALIGNED));
+  return saved?.choice === CHOICE_VERSION;
+}
+
 // On globalThis so every route shares one line.
 const store = globalThis as typeof globalThis & {
   openkAligning?: { last: Promise<unknown>; songs: Map<string, Promise<Lyrics | null>> };
@@ -104,7 +112,7 @@ export async function getAlignedLyrics(track: Track): Promise<Lyrics | null> {
     // If nothing could be matched, this saves the lyrics as they are, to not try again.
     return (await alignLyrics(lyrics, await listen(vocals))) ?? lyrics;
   };
-  const result = savedLyrics(track, "lyrics-aligned.json", () => {
+  const result = savedLyrics(track, ALIGNED, () => {
     const turn = line.last.then(align);
     line.last = turn.catch(() => {});
     return turn;
