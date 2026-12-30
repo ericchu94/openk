@@ -4,7 +4,7 @@ import { listTracks } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
 import { Cover } from "@/app/r/[room]/cover";
-import { Songs } from "@/app/r/[room]/(controller)/results";
+import { from, Songs } from "@/app/r/[room]/(controller)/results";
 import { RoomLink } from "@/app/r/[room]/room-link";
 
 type Props = PageProps<"/r/[room]/browse/[source]/album/[id]">;
@@ -54,7 +54,7 @@ async function Content({ params }: Pick<Props, "params">) {
           </p>
         </div>
       </div>
-      <Songs source={info} songs={tracks} library={library} linkToAlbum={false} />
+      <Songs songs={from(info, tracks)} library={library} linkToAlbum={false} />
     </>
   );
 }

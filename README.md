@@ -30,7 +30,8 @@ under Dashboard > API Keys.
 
 Set `OPENK_YOUTUBE=1` in `.env.local`, and install [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 and Deno (`yay -S yt-dlp deno`). This adds a **Search YouTube Music** button under the
-search results.
+search results. Songs you've queued from there also show up in normal searches and the
+library.
 
 Downloading from YouTube is against its terms of service, so whether to use this is up to
 you. When it stops working, update yt-dlp first.

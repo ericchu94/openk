@@ -188,6 +188,7 @@ function Results({ suggestions, query }: { suggestions: Suggestions; query: stri
             source={source.id}
             songId={song.id}
             canPlay={source.canDownload}
+            linkToAlbum={song.albumId !== null}
           />
         ))}
       </ul>

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getAddress } from "@/lib/address";
-import { getOnRequestSources, getSources } from "@/lib/sources";
+import { getOnRequestSources } from "@/lib/sources";
 import { LibraryUpdates } from "./library-updates";
 import { NoPlayer } from "./no-player";
 import { NowPlayingBar } from "./now-playing-bar";
@@ -18,17 +18,12 @@ export default function ControllerLayout({ children }: { children: React.ReactNo
               openk
             </RoomLink>
             <nav aria-label="Room" className="flex flex-wrap items-center gap-x-4">
-              {getSources()
-                .filter((source) => source.library)
-                .map(({ id, name }) => (
-                  <RoomLink
-                    key={id}
-                    href={`/browse/${id}`}
-                    className="flex h-11 items-center text-sm font-medium underline underline-offset-4"
-                  >
-                    Browse {name}
-                  </RoomLink>
-                ))}
+              <RoomLink
+                href="/browse"
+                className="flex h-11 items-center text-sm font-medium underline underline-offset-4"
+              >
+                Library
+              </RoomLink>
               <Suspense fallback={null}>
                 <ShareRoom />
               </Suspense>

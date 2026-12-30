@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { listTracks, type Track } from "@/lib/library";
-import { getOnRequestSources, searchAll, type SourceSearch } from "@/lib/sources";
+import { searchAll, type SourceSearch } from "@/lib/search";
+import { getOnRequestSources } from "@/lib/sources";
 import { RoomLink } from "../room-link";
 import { moreHref } from "./more-href";
 import { QueueView } from "./queue/view";
-import { Albums, Artists, Section, Songs } from "./results";
+import { Albums, Artists, from as itemsFrom, Section, Songs } from "./results";
 
 const MAX_SONGS = 50;
 const MAX_CARDS = 12;
@@ -77,17 +78,17 @@ function SourceResults({
       </p>
       {artists.length > 0 && (
         <Section title="Artists">
-          <Artists source={source} artists={artists.slice(0, MAX_CARDS)} />
+          <Artists artists={itemsFrom(source, artists.slice(0, MAX_CARDS))} />
         </Section>
       )}
       {albums.length > 0 && (
         <Section title="Albums">
-          <Albums source={source} albums={albums.slice(0, MAX_CARDS)} />
+          <Albums albums={itemsFrom(source, albums.slice(0, MAX_CARDS))} />
         </Section>
       )}
       {tracks.length > 0 && (
         <Section title="Songs">
-          <Songs source={source} songs={tracks.slice(0, MAX_SONGS)} library={library} />
+          <Songs songs={itemsFrom(source, tracks.slice(0, MAX_SONGS))} library={library} />
           {tracks.length > MAX_SONGS && (
             <p className="text-sm text-foreground/70">
               Showing {MAX_SONGS} of {tracks.length} songs. Add another word to narrow it

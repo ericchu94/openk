@@ -236,13 +236,13 @@ export async function getLocalizer() {
       artist: artist(song.artist),
       album: song.album && album(song.album),
     }),
-    album: (item: SourceAlbum): SourceAlbum => ({
+    album: <T extends SourceAlbum>(item: T): T => ({
       ...item,
       title: album(item.title),
       artist: artist(item.artist),
       artistLinks: item.artistLinks.map((link) => ({ ...link, name: artist(link.name) })),
     }),
-    artist: (item: SourceArtist): SourceArtist => ({ ...item, name: artist(item.name) }),
+    artist: <T extends SourceArtist>(item: T): T => ({ ...item, name: artist(item.name) }),
     /** For sorting names the way the reader expects. */
     compare: new Intl.Collator(languages[0], { numeric: true }).compare,
   };

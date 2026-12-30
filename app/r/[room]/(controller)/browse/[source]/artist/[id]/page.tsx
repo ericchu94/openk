@@ -4,7 +4,7 @@ import { listTracks } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
 import { getSource } from "@/lib/sources";
 import { Cover } from "@/app/r/[room]/cover";
-import { Albums, Section, Songs } from "@/app/r/[room]/(controller)/results";
+import { Albums, from, Section, Songs } from "@/app/r/[room]/(controller)/results";
 
 type Props = PageProps<"/r/[room]/browse/[source]/artist/[id]">;
 
@@ -37,12 +37,12 @@ async function Content({ params }: Pick<Props, "params">) {
       </div>
       {albums.length > 0 && (
         <Section title="Albums">
-          <Albums source={info} albums={albums} />
+          <Albums albums={from(info, albums)} />
         </Section>
       )}
       {tracks.length > 0 && (
         <Section title="Songs">
-          <Songs source={info} songs={tracks} library={library} />
+          <Songs songs={from(info, tracks)} library={library} />
         </Section>
       )}
     </>

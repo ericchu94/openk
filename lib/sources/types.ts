@@ -37,7 +37,7 @@ export interface Source {
   name: string;
   /**
    * Set for huge catalogs, which are only searched when someone asks for it, so they don't
-   * bury the music you have.
+   * bury the music you have. Songs downloaded from them before are always searched.
    */
   onRequest?: true;
   search(query: string): Promise<SearchResults>;

@@ -1,6 +1,6 @@
 import { findInLibrary, listTracks } from "@/lib/library";
 import { getLocalizer } from "@/lib/names";
-import { searchAll } from "@/lib/sources";
+import { searchAll } from "@/lib/search";
 import type { SourceAlbum, SourceArtist, SourceTrack } from "@/lib/sources/types";
 
 const MAX_ARTISTS = 3;

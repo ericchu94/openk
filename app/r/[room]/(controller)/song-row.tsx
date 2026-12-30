@@ -18,7 +18,7 @@ export function SongRow({
   songId,
   canPlay,
   inLibrary,
-  linkToAlbum = true,
+  linkToAlbum,
 }: {
   title: string;
   artist: string;
@@ -30,8 +30,10 @@ export function SongRow({
   /** False if the source only has information about the song. */
   canPlay: boolean;
   inLibrary: boolean;
-  /** Turn off on the album's own page, where tapping the cover adds the song instead. */
-  linkToAlbum?: boolean;
+  /**
+   * Turn off if the album has no page, or this is it. Tapping the cover then adds the song.
+   */
+  linkToAlbum: boolean;
 }) {
   const { state } = useQueue();
   const send = useSend();
