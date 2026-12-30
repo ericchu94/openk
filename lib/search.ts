@@ -1,7 +1,16 @@
+import { hashId } from "./files";
 import { filterLibrary } from "./filter-library";
 import { findInLibrary, listTracks } from "./library";
-import { getSources } from "./sources";
-import type { SearchResults, Source, SourceTrack } from "./sources/types";
+import { getAllNames } from "./names";
+import { getSource, getSources } from "./sources";
+import type {
+  SearchResults,
+  Source,
+  SourceAlbum,
+  SourceArtist,
+  SourceTrack,
+} from "./sources/types";
+import { simplify } from "./text";
 
 export type SourceSearch = {
   source: { id: string; name: string; canDownload: boolean };
@@ -48,7 +57,8 @@ async function searchDownloaded(
   others: SourceSearch[],
 ): Promise<SourceSearch> {
   const tracks = await downloadedFrom(source, others);
-  const results = await filterLibrary({ tracks, albums: [], artists: [] }, query);
+  const artists = await artistsOf(tracks, others);
+  const results = await filterLibrary({ tracks, albums: [], artists }, query);
   return { source: describe(source), results };
 }
 
@@ -74,14 +84,11 @@ export async function browseAll(): Promise<SourceSearch[]> {
   const downloaded = await Promise.all(
     sources
       .filter((source) => !source.library)
-      .map(async (source) => ({
-        source: describe(source),
-        results: {
-          tracks: await downloadedFrom(source, libraries),
-          albums: [],
-          artists: [],
-        },
-      })),
+      .map(async (source) => {
+        const tracks = await downloadedFrom(source, libraries);
+        const artists = await artistsOf(tracks, libraries);
+        return { source: describe(source), results: { tracks, albums: [], artists } };
+      }),
   );
   return [...libraries, ...downloaded];
 }
@@ -104,4 +111,69 @@ async function downloadedFrom(
     const image = cover && id;
     return [{ id, title, artist, album, duration, image, albumId: null, artistId: null }];
   });
+}
+
+const artistId = (name: string) => hashId(simplify(name));
+
+/** The artists of downloaded songs, except ones that are in the other results. */
+async function artistsOf(
+  tracks: SourceTrack[],
+  others: SourceSearch[],
+): Promise<SourceArtist[]> {
+  const names = await getAllNames();
+  const known = (name: string) => names.artist(name).map(simplify);
+  const listed = new Set(
+    others.flatMap(({ results }) => results?.artists ?? []).flatMap((a) => known(a.name)),
+  );
+  const artists = new Map<string, SourceArtist>();
+  for (const { artist, image } of tracks) {
+    for (const name of names.artistsIn(artist)) {
+      const id = artistId(name);
+      if (artists.has(id) || known(name).some((one) => listed.has(one))) continue;
+      artists.set(id, { id, name, image });
+    }
+  }
+  return [...artists.values()];
+}
+
+export type ArtistPage = {
+  artist: SourceArtist;
+  albums: SourceAlbum[];
+  /** Songs can come from other sources than the artist. */
+  songs: { source: SourceSearch["source"]; tracks: SourceTrack[] }[];
+};
+
+/** An artist's albums and songs, including songs downloaded from other sources. */
+export async function getArtist(sourceId: string, id: string): Promise<ArtistPage | null> {
+  const source = getSource(sourceId);
+  if (!source) return null;
+  const found = await source.artist(id);
+  const own = { source: describe(source), results: found && { ...found, artists: [] } };
+  const names = await getAllNames();
+  const wanted = new Set(found ? names.artist(found.artist.name).map(simplify) : []);
+  const isTheirs = ({ artist }: SourceTrack) =>
+    names
+      .artistsIn(artist)
+      .some((name) =>
+        found
+          ? names.artist(name).some((one) => wanted.has(simplify(one)))
+          : artistId(name) === id,
+      );
+
+  const downloaded = await Promise.all(
+    getSources()
+      .filter((other) => (found ? other !== source && !other.library : other.id === sourceId))
+      .map(async (other) => ({
+        source: describe(other),
+        tracks: (await downloadedFrom(other, [own])).filter(isTheirs),
+      })),
+  );
+  if (found) {
+    const { artist, albums, tracks } = found;
+    return { artist, albums, songs: [{ source: own.source, tracks }, ...downloaded] };
+  }
+  const [first] = downloaded.flatMap(({ tracks }) => tracks);
+  const name = first && names.artistsIn(first.artist).find((one) => artistId(one) === id);
+  if (!name) return null;
+  return { artist: { id, name, image: first.image }, albums: [], songs: downloaded };
 }

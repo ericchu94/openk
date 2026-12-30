@@ -248,7 +248,7 @@ export async function getLocalizer() {
   };
 }
 
-/** Every known name, for searching. */
+/** Every known name, for searching and comparing. */
 export async function getAllNames() {
   const { names } = await load();
   const all = (original: string, key: string) => [
@@ -262,5 +262,7 @@ export async function getAllNames() {
       artist,
       ...artistsIn(names, artist).flatMap((one) => all(one, artistKey(one))),
     ],
+    /** The artists of a song, one by one. */
+    artistsIn: (artist: string) => artistsIn(names, artist),
   };
 }
