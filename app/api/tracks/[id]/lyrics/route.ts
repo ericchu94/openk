@@ -1,9 +1,10 @@
 import { getTrack } from "@/lib/library";
-import { getLyrics, getMatchedLyrics } from "@/lib/lyrics";
+import { lyricsTimedBy } from "@/lib/lyrics";
+import { LYRIC_TIMINGS } from "@/lib/queue-types";
 
 /**
- * Responds with the song's synced lyrics, or null if there are none. Add ?matched for the
- * version chosen by comparing it with the vocals.
+ * Responds with the song's synced lyrics, or null if there are none. Choose how they are
+ * timed with ?timing=, one of LYRIC_TIMINGS.
  */
 export async function GET(
   request: Request,
@@ -12,8 +13,9 @@ export async function GET(
   const track = await getTrack((await params).id);
   if (!track) return Response.json({ error: "Song not found" }, { status: 404 });
   try {
-    const matched = new URL(request.url).searchParams.has("matched");
-    return Response.json(await (matched ? getMatchedLyrics : getLyrics)(track));
+    const wanted = new URL(request.url).searchParams.get("timing");
+    const timing = LYRIC_TIMINGS.find((one) => one === wanted) ?? "original";
+    return Response.json(await lyricsTimedBy[timing](track));
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Couldn't get lyrics from LRCLIB." }, { status: 502 });

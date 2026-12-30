@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Entry } from "@/lib/queue-types";
+import type { Entry, LyricTiming } from "@/lib/queue-types";
 import { STEMS, StemPlayer } from "@/lib/stem-player";
 import { playInSilentMode } from "@/lib/unmute-ios";
 import { formatTime } from "../format-time";
@@ -91,7 +91,7 @@ export function Player({ address }: { address: string }) {
             startAt={state.position}
             seek={state.seek}
             levels={state.levels}
-            matchLyrics={state.matchLyrics}
+            lyricTiming={state.lyricTiming}
           />
         ) : (
           <Preparing entry={current} />
@@ -223,7 +223,7 @@ function NowPlaying({
   startAt,
   seek,
   levels,
-  matchLyrics,
+  lyricTiming,
 }: {
   entry: Entry;
   context: AudioContext;
@@ -232,7 +232,7 @@ function NowPlaying({
   startAt: number;
   seek: { id: number; position: number };
   levels: Record<(typeof STEMS)[number], number>;
-  matchLyrics: boolean;
+  lyricTiming: LyricTiming;
 }) {
   const send = useSend();
   const { key, trackId, stems } = entry;
@@ -331,7 +331,7 @@ function NowPlaying({
         trackId && (
           <Karaoke
             id={trackId}
-            matched={matchLyrics}
+            timing={lyricTiming}
             position={position}
             onSeek={seekTo}
           />

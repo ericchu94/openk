@@ -2,16 +2,16 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import type { LyricLine, Lyrics, LyricWord } from "@/lib/lyrics";
+import type { LyricTiming } from "@/lib/queue-types";
 
 export function Karaoke({
   id,
-  matched,
+  timing,
   position,
   onSeek,
 }: {
   id: string;
-  /** Whether to show the lyrics chosen by how well they fit the vocals. */
-  matched: boolean;
+  timing: LyricTiming;
   position: number;
   onSeek: (seconds: number) => void;
 }) {
@@ -22,20 +22,26 @@ export function Karaoke({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/tracks/${id}/lyrics${matched ? "?matched" : ""}`, {
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error);
-        setLyrics(body);
-        if (!body) setMessage("No synced lyrics found for this song.");
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setMessage(e.message);
+    let isDone = false;
+    const load = async (wanted: LyricTiming) => {
+      const res = await fetch(`/api/tracks/${id}/lyrics?timing=${wanted}`, {
+        signal: controller.signal,
       });
+      const body = await res.json();
+      if (controller.signal.aborted || isDone) return;
+      if (!res.ok) throw new Error(body.error);
+      isDone = wanted === timing;
+      setLyrics(body);
+      if (!body) setMessage("No synced lyrics found for this song.");
+    };
+    const failed = (error: Error) => {
+      if (!controller.signal.aborted && !isDone) setMessage(error.message);
+    };
+    load(timing).catch(failed);
+    // Timing each word can take a while, so show these until that's done.
+    if (timing === "aligned") load("matched").catch(failed);
     return () => controller.abort();
-  }, [id, matched]);
+  }, [id, timing]);
 
   const active = lyrics
     ? lyrics.lines.findLastIndex((line) => line.start <= position)

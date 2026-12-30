@@ -1,6 +1,6 @@
 "use client";
 
-import type { Entry, QueueState } from "@/lib/queue-types";
+import type { Entry, LyricTiming, QueueState } from "@/lib/queue-types";
 import { STEMS } from "@/lib/stem-player";
 import { formatTime } from "../../format-time";
 import { statusText } from "../../status-text";
@@ -12,6 +12,18 @@ import { Retry } from "./controls";
 import { Timeline } from "./timeline";
 
 const LABELS = { instrumental: "Music", vocals: "Vocals" };
+const TIMINGS: Record<LyricTiming, { label: string; detail: string }> = {
+  aligned: {
+    label: "Word by word",
+    detail: "Listens for each word in the vocals. New songs take up to a minute.",
+  },
+  matched: {
+    label: "Best match",
+    detail: "Uses the lyrics timed closest to the singing.",
+  },
+  original: { label: "As found", detail: "Doesn't check the timing." },
+};
+
 /** What is playing, the mixer, and the history and queue. */
 export function QueueView() {
   const { state, connected } = useQueue();
@@ -29,12 +41,27 @@ export function QueueView() {
       )}
       <Mixer levels={state.levels} />
       <div className="space-y-4">
-        <Switch
-          label="Match lyrics to the vocals"
-          detail="Uses the lyrics timed closest to the singing. Turn off if a song gets worse."
-          on={state.matchLyrics}
-          onChange={(on) => send({ type: "matchLyrics", on })}
-        />
+        <label className="flex items-center justify-between gap-4">
+          <span>
+            <span className="block font-medium">Lyric timing</span>
+            <span className="block text-sm text-foreground/70">
+              {TIMINGS[state.lyricTiming].detail}
+            </span>
+          </span>
+          <select
+            value={state.lyricTiming}
+            onChange={(e) =>
+              send({ type: "lyricTiming", value: e.target.value as LyricTiming })
+            }
+            className="h-11 shrink-0 cursor-pointer rounded-md border border-foreground/25 bg-background px-3 text-base"
+          >
+            {Object.entries(TIMINGS).map(([timing, { label }]) => (
+              <option key={timing} value={timing}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
         <Switch
           label="Keep playing"
           detail="Picks a random song when nothing is up next."

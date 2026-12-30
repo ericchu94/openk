@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getLocalizer } from "@/lib/names";
-import type { Command, QueueState } from "@/lib/queue-types";
+import { LYRIC_TIMINGS, type Command, type QueueState } from "@/lib/queue-types";
 import { getRoom, noSuchRoom } from "@/lib/rooms";
 
 type Context = { params: Promise<{ room: string }> };
@@ -87,7 +87,10 @@ function parseCommand(body: Record<string, unknown> | null): Command | null {
       return typeof key === "string" && isNumber(position)
         ? { type, key, position }
         : null;
-    case "matchLyrics":
+    case "lyricTiming": {
+      const timing = LYRIC_TIMINGS.find((one) => one === value);
+      return timing ? { type, value: timing } : null;
+    }
     case "autoplay":
       return typeof on === "boolean" ? { type, on } : null;
     case "level":

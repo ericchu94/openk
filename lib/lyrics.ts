@@ -1,10 +1,13 @@
 import { stat } from "node:fs/promises";
 import { parse } from "yaml";
+import { alignLyrics } from "./align-lyrics";
 import { readJson, writeJson } from "./files";
 import { trackFile, type Track } from "./library";
 import { matchToVocals, shiftLyrics, type Match } from "./lyric-match";
 import { stemFile } from "./stems";
 import { keepLikelyVersion } from "./lyric-version";
+import type { LyricTiming } from "./queue-types";
+import { listen } from "./speech-model";
 import { simplify, versionOf } from "./text";
 
 const API = "https://lrclib.net/api";
@@ -78,6 +81,47 @@ export async function getMatchedLyrics(track: Track): Promise<Lyrics | null> {
     return unmatched;
   });
 }
+
+// On globalThis so every route shares one line.
+const store = globalThis as typeof globalThis & {
+  openkAligning?: { last: Promise<unknown>; songs: Map<string, Promise<Lyrics | null>> };
+};
+
+/**
+ * Like getMatchedLyrics, but times each word by listening for it in the separated vocals.
+ * This takes a while the first time, so songs wait for each other.
+ */
+export async function getAlignedLyrics(track: Track): Promise<Lyrics | null> {
+  const vocals = stemFile(track.id, "vocals");
+  if (!(await stat(vocals).catch(() => null))) return getLyrics(track);
+  const line = (store.openkAligning ??= { last: Promise.resolve(), songs: new Map() });
+  const underway = line.songs.get(track.id);
+  if (underway) return underway;
+
+  const align = async () => {
+    const lyrics = await getMatchedLyrics(track);
+    if (!lyrics) return null;
+    // If nothing could be matched, this saves the lyrics as they are, to not try again.
+    return (await alignLyrics(lyrics, await listen(vocals))) ?? lyrics;
+  };
+  const result = savedLyrics(track, "lyrics-aligned.json", () => {
+    const turn = line.last.then(align);
+    line.last = turn.catch(() => {});
+    return turn;
+  })
+    .catch((error) => {
+      console.warn(`Couldn't time the words of ${track.title}.`, error);
+      return getMatchedLyrics(track);
+    })
+    .finally(() => line.songs.delete(track.id));
+  line.songs.set(track.id, result);
+  return result;
+}
+
+export const lyricsTimedBy: Record<
+  LyricTiming,
+  (track: Track) => Promise<Lyrics | null>
+> = { original: getLyrics, matched: getMatchedLyrics, aligned: getAlignedLyrics };
 
 /** Everything LRCLIB has that could be this song, best match by name and length first. */
 async function findLyrics({ title, artist, album, duration }: Track) {

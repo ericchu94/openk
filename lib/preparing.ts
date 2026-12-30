@@ -1,6 +1,6 @@
 import { musicChanged } from "./changes";
 import { addTrack, getTrack } from "./library";
-import { getLyrics, getMatchedLyrics } from "./lyrics";
+import { getAlignedLyrics, getLyrics, getMatchedLyrics } from "./lyrics";
 import type { Queue } from "./queue";
 import type { Entry } from "./queue-types";
 import { ensureStems } from "./stems";
@@ -79,8 +79,12 @@ async function prepare({ queue, entry }: Waiting, getQueues: () => Queue[]) {
       stop.signal,
     );
     // Fetch these now so they're saved by the time the song plays. It can play without.
-    const lyrics = queue.matchesLyrics ? getMatchedLyrics : getLyrics;
+    const lyrics = queue.lyricTiming === "original" ? getLyrics : getMatchedLyrics;
     await lyrics(track).catch((error) => console.warn("No lyrics yet.", error));
+    // This is slower, but only needs the CPU, so the next song can go ahead meanwhile.
+    if (queue.lyricTiming === "aligned") {
+      getAlignedLyrics(track).catch((error) => console.warn("No lyrics yet.", error));
+    }
 
     const ready = { status: "ready", progress: 1, trackId, stems } as const;
     queue.update(entry, ready);

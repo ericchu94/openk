@@ -40,7 +40,7 @@ export class Queue {
       position: 0,
       seek: { id: 0, position: 0 },
       levels: { instrumental: 100, vocals: 0 },
-      matchLyrics: true,
+      lyricTiming: "aligned",
       autoplay: true,
       libraryVersion: 0,
       historyVersion: 0,
@@ -67,8 +67,8 @@ export class Queue {
     return this.listeners.size > 0;
   }
 
-  get matchesLyrics() {
-    return this.state.matchLyrics;
+  get lyricTiming() {
+    return this.state.lyricTiming;
   }
 
   subscribe(listener: Listener) {
@@ -150,8 +150,8 @@ export class Queue {
       case "level":
         state.levels[command.stem] = command.value;
         break;
-      case "matchLyrics":
-        state.matchLyrics = command.on;
+      case "lyricTiming":
+        state.lyricTiming = command.value;
         break;
       case "autoplay":
         state.autoplay = command.on;

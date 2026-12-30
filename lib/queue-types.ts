@@ -1,5 +1,12 @@
 import type { Stem, StemsResult } from "./stems";
 
+/**
+ * How lyrics are timed: as they were found, by picking the ones that fit the vocals best,
+ * or by also listening for each word.
+ */
+export const LYRIC_TIMINGS = ["original", "matched", "aligned"] as const;
+export type LyricTiming = (typeof LYRIC_TIMINGS)[number];
+
 export type Entry = {
   /** Identifies this place in the queue: the same song can be queued twice. */
   key: string;
@@ -40,8 +47,7 @@ export type QueueState = {
   seek: { id: number; position: number };
   /** Fader positions, 0 to 100. */
   levels: Record<Stem, number>;
-  /** Whether to choose lyrics by how well they fit the vocals. */
-  matchLyrics: boolean;
+  lyricTiming: LyricTiming;
   /** Whether to pick a random song when nothing is up next. */
   autoplay: boolean;
   /** Goes up when the library or a source has new music, so pages know to reload. */
@@ -56,7 +62,8 @@ export type Command =
   | { type: "play" | "pause" | "skip" | "previous" }
   | { type: "seek"; position: number }
   | { type: "level"; stem: Stem; value: number }
-  | { type: "matchLyrics" | "autoplay"; on: boolean }
+  | { type: "lyricTiming"; value: LyricTiming }
+  | { type: "autoplay"; on: boolean }
   /** Sent by the player. The key stops a late message from affecting the next song. */
   | { type: "position"; key: string; position: number }
   | { type: "ended"; key: string };

@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 
 export const MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx";
-const MODEL_DIR = path.join(process.cwd(), "models");
+export const MODEL_DIR = path.join(process.cwd(), "models");
 
 export type Device = "gpu" | "cpu";
 const GPU_RETRY_MS = 5000;
@@ -167,8 +167,11 @@ export async function measureGains(
 
 export const SAMPLE_RATE = 8000;
 
-/** Low-rate mono samples: plenty for comparing levels, and small enough for long songs. */
-export async function readSamples(file: string) {
+/**
+ * Mono samples. The default low rate is plenty for comparing levels, and small enough for
+ * long songs.
+ */
+export async function readSamples(file: string, sampleRate = SAMPLE_RATE) {
   const { stdout } = await run(
     "ffmpeg",
     [
@@ -181,7 +184,7 @@ export async function readSamples(file: string) {
       "-ac",
       "1",
       "-ar",
-      String(SAMPLE_RATE),
+      String(sampleRate),
       "-f",
       "f32le",
       "-",

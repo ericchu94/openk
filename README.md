@@ -67,9 +67,20 @@ login, and codes are too short to protect a room on the internet.
 - `data/cache/`: copies of what sources returned. Safe to delete.
 
 Lyrics come from [LRCLIB](https://lrclib.net), found by title, artist, album and length.
-With **Match lyrics to the vocals** on (on the queue page), the app compares every version
-it finds with the separated vocals and uses the one timed best. Both are saved, as
-`lyrics.json` and `lyrics-matched.json`.
+**Lyric timing** on the queue page chooses what happens next:
 
-The first run downloads the model (64 MB) into `models/`. To try another model,
+- **Word by word** also listens for each word in the separated vocals. This fixes lyrics
+  made for another version of the song, and highlights every word as it's sung. It takes
+  20 to 45 seconds per song on the CPU, in the background, and shows the best match
+  meanwhile. It can't add lines that are missing from the lyrics.
+- **Best match** compares every version it finds with the vocals, and uses the one timed
+  best.
+- **As found** uses the first match by name and length.
+
+Each is saved in the song's folder, as `lyrics-aligned.json`, `lyrics-matched.json` and
+`lyrics.json`. Word by word uses Meta's
+[MMS model](https://huggingface.co/onnx-community/mms-300m-1130-forced-aligner-ONNX), which
+is only for non-commercial use. It's downloaded into `models/` the first time (317 MB).
+
+The first run downloads the separation model (64 MB) into `models/`. To try another model,
 change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.
