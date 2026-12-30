@@ -23,6 +23,8 @@ export async function GET(
         disconnect();
       };
       request.signal.addEventListener("abort", () => stop());
+      // The page may have closed before this started.
+      if (request.signal.aborted) stop();
     },
     cancel() {
       stop();

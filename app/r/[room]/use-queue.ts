@@ -7,6 +7,31 @@ import type { Command, QueueState } from "@/lib/queue-types";
 /** The code of the room this page is in. */
 export const useRoom = () => useParams<{ room: string }>().room;
 
+/**
+ * Opens a stream of events that reconnects until it's closed. Browsers do that by
+ * themselves, except after some errors. Returns a function that closes it.
+ */
+export function followEvents(
+  url: string,
+  { onMessage, onLost }: { onMessage?: (data: string) => void; onLost?: () => void } = {},
+) {
+  let events: EventSource;
+  let retry: ReturnType<typeof setTimeout>;
+  function connect() {
+    events = new EventSource(url);
+    events.onmessage = (e) => onMessage?.(e.data);
+    events.onerror = () => {
+      onLost?.();
+      if (events.readyState === EventSource.CLOSED) retry = setTimeout(connect, 2000);
+    };
+  }
+  connect();
+  return () => {
+    clearTimeout(retry);
+    events.close();
+  };
+}
+
 type Snapshot = { state: QueueState | null; connected: boolean };
 
 const initial: Snapshot = { state: null, connected: false };
@@ -16,38 +41,30 @@ const onServer = () => initial;
 function followRoom(room: string) {
   let snapshot = initial;
   const listeners = new Set<() => void>();
-  let events: EventSource | null = null;
+  let stop: (() => void) | null = null;
 
   function update(changes: Partial<Snapshot>) {
     snapshot = { ...snapshot, ...changes };
     listeners.forEach((listener) => listener());
   }
 
-  function connect() {
-    const opened = new EventSource(`/api/rooms/${room}/queue`);
-    events = opened;
-    opened.onmessage = (e) => update({ state: JSON.parse(e.data), connected: true });
-    // The browser reconnects by itself, except after some errors.
-    opened.onerror = () => {
-      update({ connected: false });
-      if (opened.readyState !== EventSource.CLOSED) return;
-      setTimeout(() => {
-        if (events === opened) connect();
-      }, 2000);
-    };
-  }
+  const connect = () =>
+    followEvents(`/api/rooms/${room}/queue`, {
+      onMessage: (data) => update({ state: JSON.parse(data), connected: true }),
+      onLost: () => update({ connected: false }),
+    });
 
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
-      if (!events) connect();
+      stop ??= connect();
       return () => {
         listeners.delete(listener);
         // Wait a moment, since moving between pages removes and adds listeners.
         setTimeout(() => {
           if (listeners.size > 0) return;
-          events?.close();
-          events = null;
+          stop?.();
+          stop = null;
         }, 1000);
       };
     },

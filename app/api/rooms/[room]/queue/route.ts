@@ -33,6 +33,8 @@ export async function GET(request: Request, { params }: Context) {
         unsubscribe();
       };
       request.signal.addEventListener("abort", () => stop());
+      // The page may have closed before this started.
+      if (request.signal.aborted) stop();
     },
     cancel() {
       stop();
