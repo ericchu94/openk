@@ -13,8 +13,6 @@ import { Share } from "../share";
 import { Karaoke } from "./karaoke";
 
 const REPORT_EVERY_MS = 1000;
-/** Remembers, for this tab, that the player in a room was started. */
-const startedKey = (room: string) => `openk-started-${room}`;
 
 /** The big screen. It plays the sound; everything is controlled through the queue. */
 export function Player({ address }: { address: string }) {
@@ -26,30 +24,30 @@ export function Player({ address }: { address: string }) {
 
   useEffect(() => {
     if (!context) return;
-    sessionStorage.setItem(startedKey(room), "1");
     return followEvents(`/api/rooms/${room}/player`);
   }, [context, room]);
 
-  // If the page was reloaded, carry on without a click where the browser allows it.
+  // Start without a click where the browser allows it.
   useEffect(() => {
-    if (context || !sessionStorage.getItem(startedKey(room))) return;
-    const resumed = new AudioContext();
+    if (context) return;
+    const attempt = new AudioContext();
     let used = false;
     const check = () => {
-      if (resumed.state !== "running") return;
+      if (used || attempt.state !== "running") return;
       used = true;
-      setContext(resumed);
+      playInSilentMode();
+      setContext(attempt);
     };
-    resumed.addEventListener("statechange", check);
+    attempt.addEventListener("statechange", check);
     check();
     return () => {
-      resumed.removeEventListener("statechange", check);
-      if (!used) resumed.close();
+      attempt.removeEventListener("statechange", check);
+      if (!used) attempt.close();
     };
-  }, [context, room]);
+  }, [context]);
 
   if (!context) {
-    // Browsers only allow sound after a click on the page.
+    // Most browsers only allow sound after a click on the page.
     return (
       <Screen>
         <div className="m-auto space-y-6 text-center">
