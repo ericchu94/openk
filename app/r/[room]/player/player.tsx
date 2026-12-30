@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Entry, LyricTiming } from "@/lib/queue-types";
-import { STEMS, StemPlayer } from "@/lib/stem-player";
+import { preloadStems, STEMS, StemPlayer } from "@/lib/stem-player";
 import { playInSilentMode } from "@/lib/unmute-ios";
 import { formatTime } from "../format-time";
 import { statusText } from "../status-text";
@@ -13,6 +13,13 @@ import { Share } from "../share";
 import { Karaoke } from "./karaoke";
 
 const REPORT_EVERY_MS = 1000;
+/** Longer songs take too much memory to load two at once. In seconds. */
+const MAX_PRELOAD = 8 * 60;
+
+const stemUrls = (trackId: string | null, version?: number) => {
+  const url = (stem: string) => `/api/tracks/${trackId}/audio/${stem}?v=${version}`;
+  return { instrumental: url("instrumental"), vocals: url("vocals") };
+};
 
 /** The big screen. It plays the sound; everything is controlled through the queue. */
 export function Player({ address }: { address: string }) {
@@ -84,6 +91,7 @@ export function Player({ address }: { address: string }) {
           <NowPlaying
             key={current.key}
             entry={current}
+            next={next}
             context={context}
             playing={state.playing}
             startAt={state.position}
@@ -216,6 +224,7 @@ function Preparing({ entry }: { entry: Entry }) {
 
 function NowPlaying({
   entry,
+  next,
   context,
   playing,
   startAt,
@@ -224,6 +233,7 @@ function NowPlaying({
   lyricTiming,
 }: {
   entry: Entry;
+  next?: Entry;
   context: AudioContext;
   playing: boolean;
   /** Where to begin, so reopening the player carries on with the song. */
@@ -244,11 +254,7 @@ function NowPlaying({
   useEffect(() => {
     let cancelled = false;
     let loaded: StemPlayer | null = null;
-    const url = (stem: string) => `/api/tracks/${trackId}/audio/${stem}?v=${version}`;
-    StemPlayer.load(context, {
-      instrumental: url("instrumental"),
-      vocals: url("vocals"),
-    }).then(
+    StemPlayer.load(context, stemUrls(trackId, version)).then(
       (result) => {
         if (cancelled) return result.dispose();
         loaded = result;
@@ -265,6 +271,14 @@ function NowPlaying({
       loaded?.dispose();
     };
   }, [context, trackId, version, firstPosition]);
+
+  // Load the next song once this one has, so it starts without a pause.
+  const canPreload = next?.status === "ready" && next.duration <= MAX_PRELOAD;
+  const nextId = canPreload ? next.trackId : null;
+  const nextVersion = next?.stems?.version;
+  useEffect(() => {
+    if (player) preloadStems(context, nextId ? stemUrls(nextId, nextVersion) : null);
+  }, [context, player, nextId, nextVersion]);
 
   const { instrumental = 1, vocals = 1 } = stems?.gains ?? {};
   useEffect(() => {

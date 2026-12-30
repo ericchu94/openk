@@ -2,6 +2,52 @@ import type { Stem } from "./stems";
 
 export const STEMS: Stem[] = ["instrumental", "vocals"];
 
+type Urls = Record<Stem, string>;
+type Buffers = Record<Stem, AudioBuffer>;
+
+/** The song that plays next. Only one, since a decoded song takes hundreds of MB. */
+let preloaded: { urls: Urls; buffers: Promise<Buffers>; stop: AbortController } | null =
+  null;
+
+const isSame = (a: Urls, b: Urls) => STEMS.every((stem) => a[stem] === b[stem]);
+
+/** Gets a song ready to start instantly, instead of any other. Null frees the memory. */
+export function preloadStems(context: AudioContext, urls: Urls | null) {
+  if (preloaded && urls && isSame(preloaded.urls, urls)) return;
+  preloaded?.stop.abort();
+  preloaded = null;
+  if (!urls) return;
+  const stop = new AbortController();
+  const buffers = fetchStems(context, urls, stop.signal);
+  const mine = (preloaded = { urls, buffers, stop });
+  // It's loaded again when it plays, which shows the error if it still fails.
+  buffers.catch(() => {
+    if (preloaded === mine) preloaded = null;
+  });
+}
+
+function takePreloaded(urls: Urls) {
+  if (!preloaded || !isSame(preloaded.urls, urls)) return null;
+  const { buffers } = preloaded;
+  preloaded = null;
+  return buffers;
+}
+
+async function fetchStems(
+  context: AudioContext,
+  urls: Urls,
+  signal?: AbortSignal,
+): Promise<Buffers> {
+  const [instrumental, vocals] = await Promise.all(
+    STEMS.map(async (stem) => {
+      const res = await fetch(urls[stem], { signal });
+      if (!res.ok) throw new Error(`Couldn't load the ${stem} track`);
+      return context.decodeAudioData(await res.arrayBuffer());
+    }),
+  );
+  return { instrumental, vocals };
+}
+
 /**
  * Plays both stems on one Web Audio clock. Two <audio> elements would drift apart,
  * which is easy to hear when they are parts of the same recording.
@@ -14,29 +60,20 @@ export class StemPlayer {
 
   private constructor(
     private context: AudioContext,
-    private buffers: Record<Stem, AudioBuffer>,
+    private buffers: Buffers,
     private gains: Record<Stem, GainNode>,
   ) {}
 
   /** `context` must be created in a click handler, or the browser may block sound. */
-  static async load(context: AudioContext, urls: Record<Stem, string>) {
-    const [instrumental, vocals] = await Promise.all(
-      STEMS.map(async (stem) => {
-        const res = await fetch(urls[stem]);
-        if (!res.ok) throw new Error(`Couldn't load the ${stem} track`);
-        return context.decodeAudioData(await res.arrayBuffer());
-      }),
-    );
+  static async load(context: AudioContext, urls: Urls) {
+    const buffers =
+      (await takePreloaded(urls)?.catch(() => null)) ?? (await fetchStems(context, urls));
     const gain = () => {
       const node = context.createGain();
       node.connect(context.destination);
       return node;
     };
-    return new StemPlayer(
-      context,
-      { instrumental, vocals },
-      { instrumental: gain(), vocals: gain() },
-    );
+    return new StemPlayer(context, buffers, { instrumental: gain(), vocals: gain() });
   }
 
   get duration() {
