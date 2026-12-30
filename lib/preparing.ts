@@ -1,4 +1,5 @@
 import { musicChanged } from "./changes";
+import { chineseSoon } from "./chinese";
 import { addTrack, getTrack } from "./library";
 import { getLyrics, getMatchedLyrics } from "./lyrics";
 import type { Queue } from "./queue";
@@ -83,7 +84,11 @@ async function prepare({ queue, entry }: Waiting, getQueues: () => Queue[]) {
     );
     // Fetch these now so they're saved by the time the song plays. It can play without.
     const lyrics = queue.lyricTiming === "original" ? getLyrics : getMatchedLyrics;
-    await lyrics(track).catch((error) => console.warn("No lyrics yet.", error));
+    const found = await lyrics(track).catch((error) => {
+      console.warn("No lyrics yet.", error);
+      return null;
+    });
+    if (found && queue.romanization === "auto") await chineseSoon(track, found);
 
     const ready = { status: "ready", progress: 1, trackId, stems } as const;
     queue.update(entry, ready);

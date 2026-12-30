@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { musicChanged } from "./changes";
 import { DATA, inDir, readJson, writeJson } from "./files";
+import { askMusicBrainz } from "./musicbrainz";
 import type { SourceAlbum, SourceArtist } from "./sources/types";
 import { simplify } from "./text";
 
@@ -18,8 +19,6 @@ type Saved = {
 
 const FILE = inDir(DATA, "cache", "musicbrainz", "names.json");
 const CHECK_AGAIN_MS = 30 * 24 * 60 * 60_000;
-/** MusicBrainz allows one request a second. */
-const REQUEST_GAP_MS = 1200;
 
 const songKey = (album: string | null, title: string) =>
   `song ${simplify(album ?? "")}/${simplify(title)}`;
@@ -36,8 +35,6 @@ const load = () =>
   (store.openkNames ??= readJson<Saved>(FILE).then(
     (saved) => saved ?? { releases: {}, names: {} },
   ));
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Looks up albums' other names in the background, and reloads open pages when done. */
 export async function learnNames(albums: { release: string; title: string }[]) {
@@ -123,22 +120,10 @@ async function lookUp({ release, title }: { release: string; title: string }) {
   return names;
 }
 
-async function fetchRelease(id: string): Promise<MbRelease> {
-  const include = "recordings+artist-credits+release-groups+aliases";
-  const url = `https://musicbrainz.org/ws/2/release/${encodeURIComponent(id)}?inc=${include}&fmt=json`;
-  for (let attempt = 1; ; attempt++) {
-    await wait(REQUEST_GAP_MS * attempt);
-    const res = await fetch(url, {
-      headers: { "User-Agent": "karaoke-player/0.1" },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (res.ok) return res.json();
-    // 503 means we're going too fast.
-    if (res.status !== 503 || attempt === 5) {
-      throw new Error(`MusicBrainz returned ${res.status}`);
-    }
-  }
-}
+const fetchRelease = (id: string) =>
+  askMusicBrainz<MbRelease>(`release/${encodeURIComponent(id)}`, {
+    inc: "recordings artist-credits release-groups aliases",
+  });
 
 const HANGUL = /\p{Script=Hangul}/u;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;

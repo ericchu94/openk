@@ -7,6 +7,15 @@ import type { Stem, StemsResult } from "./stems";
 export const LYRIC_TIMINGS = ["original", "matched", "aligned"] as const;
 export type LyricTiming = (typeof LYRIC_TIMINGS)[number];
 
+/** Cantonese or Mandarin. */
+export type Chinese = "yue" | "cmn";
+/**
+ * Whether to show how to read lyrics in other scripts. "auto" finds out which Chinese a
+ * song is in, the last two decide it.
+ */
+export const ROMANIZATIONS = ["off", "auto", "yue", "cmn"] as const;
+export type Romanization = (typeof ROMANIZATIONS)[number];
+
 export type Entry = {
   /** Identifies this place in the queue: the same song can be queued twice. */
   key: string;
@@ -50,6 +59,7 @@ export type QueueState = {
   /** Fader positions, 0 to 100. */
   levels: Record<Stem, number>;
   lyricTiming: LyricTiming;
+  romanization: Romanization;
   /** Whether to pick a random song when nothing is up next. */
   autoplay: boolean;
   /** Goes up when the library or a source has new music, so pages know to reload. */
@@ -65,6 +75,7 @@ export type Command =
   | { type: "seek"; position: number }
   | { type: "level"; stem: Stem; value: number }
   | { type: "lyricTiming"; value: LyricTiming }
+  | { type: "romanization"; value: Romanization }
   | { type: "autoplay"; on: boolean }
   /** Sent by the player. The key stops a late message from affecting the next song. */
   | { type: "position"; key: string; position: number }

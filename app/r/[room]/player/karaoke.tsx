@@ -1,17 +1,19 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import type { LyricLine, Lyrics, LyricWord } from "@/lib/lyrics";
-import type { LyricTiming } from "@/lib/queue-types";
+import type { LyricTiming, Romanization } from "@/lib/queue-types";
 
 export function Karaoke({
   id,
   timing,
+  romanization,
   position,
   onSeek,
 }: {
   id: string;
   timing: LyricTiming;
+  romanization: Romanization;
   position: number;
   onSeek: (seconds: number) => void;
 }) {
@@ -23,15 +25,21 @@ export function Karaoke({
   useEffect(() => {
     const controller = new AbortController();
     let isDone = false;
+    let retry: ReturnType<typeof setTimeout>;
     const load = async (wanted: LyricTiming) => {
-      const res = await fetch(`/api/tracks/${id}/lyrics?timing=${wanted}`, {
-        signal: controller.signal,
-      });
+      const res = await fetch(
+        `/api/tracks/${id}/lyrics?${new URLSearchParams({ timing: wanted, romanization })}`,
+        { signal: controller.signal },
+      );
       const body = await res.json();
-      if (controller.signal.aborted || isDone) return;
+      // The best match can arrive after the lyrics it stands in for.
+      if (controller.signal.aborted || (isDone && wanted !== timing)) return;
       if (!res.ok) throw new Error(body.error);
       isDone = wanted === timing;
       setLyrics(body);
+      if (isDone && body?.readingsLater) {
+        retry = setTimeout(() => load(wanted).catch(failed), 3000);
+      }
       if (!body) setMessage("No synced lyrics found for this song.");
     };
     const failed = (error: Error) => {
@@ -40,8 +48,11 @@ export function Karaoke({
     load(timing).catch(failed);
     // Timing each word can take a while, so show these until that's done.
     if (timing === "aligned") load("matched").catch(failed);
-    return () => controller.abort();
-  }, [id, timing]);
+    return () => {
+      controller.abort();
+      clearTimeout(retry);
+    };
+  }, [id, timing, romanization]);
 
   const active = lyrics
     ? lyrics.lines.findLastIndex((line) => line.start <= position)
@@ -57,7 +68,7 @@ export function Karaoke({
       top: line ? line.offsetTop - (box.clientHeight - line.offsetHeight) / 2 : 0,
       behavior: reduceMotion ? "auto" : "smooth",
     });
-  }, [active]);
+  }, [active, lyrics]);
 
   if (!lyrics)
     return (
@@ -109,18 +120,44 @@ const Line = memo(function Line({
       tabIndex={-1}
       aria-current={position !== null || undefined}
       onClick={() => onSeek(line.start)}
-      className="block w-full cursor-pointer px-2 py-[0.4em] text-balance break-keep text-white/35 transition-colors hover:text-white/60"
+      className="block w-full cursor-pointer px-2 py-[0.4em] text-balance wrap-anywhere break-keep text-white/35 transition-colors hover:text-white/60"
     >
-      {position === null
-        ? line.words.map((word) => word.text).join("")
-        : line.words.map((word, i) => (
-            <span key={i} style={sungStyle(word, position)}>
-              {word.text}
-            </span>
-          ))}
+      {line.parts
+        ? line.parts.map(({ reading, words }, i, all) =>
+            reading ? (
+              <Fragment key={i}>
+                <ruby className="[ruby-align:center]">
+                  <Words words={words} position={position} />
+                  <rt className="px-[0.2em] text-[0.4em] font-medium">
+                    <Words
+                      words={[
+                        { text: reading, start: words[0].start, end: words.at(-1)!.end },
+                      ]}
+                      position={position}
+                    />
+                  </rt>
+                </ruby>
+                {/* Chinese and Japanese have no spaces to break long lines at. */}
+                {all[i + 1]?.reading && <wbr />}
+              </Fragment>
+            ) : (
+              <Words key={i} words={words} position={position} />
+            ),
+          )
+        : <Words words={line.words} position={position} />}
     </button>
   );
 });
+
+function Words({ words, position }: { words: LyricWord[]; position: number | null }) {
+  return position === null
+    ? words.map(({ text }) => text).join("")
+    : words.map((word, i) => (
+        <span key={i} style={sungStyle(word, position)}>
+          {word.text}
+        </span>
+      ));
+}
 
 /** Fills a word with colour from left to right as it is sung. */
 function sungStyle({ start, end }: LyricWord, position: number): React.CSSProperties {

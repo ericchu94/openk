@@ -16,8 +16,19 @@ const MAX_LENGTH_DIFFERENCE = 3;
 
 /** Times are in seconds. A line without word timing has a single word. */
 export type LyricWord = { text: string; start: number; end: number };
-export type LyricLine = { start: number; end: number; words: LyricWord[] };
-export type Lyrics = { language: string | null; lines: LyricLine[] };
+export type LyricLine = {
+  start: number;
+  end: number;
+  words: LyricWord[];
+  /** The same words, grouped by how to read them. Only set when asked for. */
+  parts?: { reading: string | null; words: LyricWord[] }[];
+};
+export type Lyrics = {
+  language: string | null;
+  lines: LyricLine[];
+  /** Set while finding out how to read them. Ask again in a moment. */
+  readingsLater?: boolean;
+};
 
 /** The parts of an LRCLIB entry that we use. */
 type Entry = {
@@ -167,7 +178,7 @@ async function findLyrics({ title, artist, album, duration }: Track) {
  * The artist as tagged, then each name within it. LRCLIB may list "G.E.M. 鄧紫棋" under
  * either name alone, and "A, B" or "A feat. B" under just the first artist.
  */
-function artistNames(artist: string) {
+export function artistNames(artist: string) {
   const parts = artist
     .split(/[,;/&()]|\b(?:feat|ft)\b\.?/i)
     .flatMap((part) => part.match(NAME_IN_ONE_SCRIPT) ?? [])

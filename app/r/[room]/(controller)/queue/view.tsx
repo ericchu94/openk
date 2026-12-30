@@ -1,6 +1,6 @@
 "use client";
 
-import type { Entry, LyricTiming, QueueState } from "@/lib/queue-types";
+import type { Entry, LyricTiming, QueueState, Romanization } from "@/lib/queue-types";
 import { STEMS } from "@/lib/stem-player";
 import { formatTime } from "../../format-time";
 import { statusText } from "../../status-text";
@@ -12,7 +12,8 @@ import { Retry } from "./controls";
 import { Timeline } from "./timeline";
 
 const LABELS = { instrumental: "Music", vocals: "Vocals" };
-const TIMINGS: Record<LyricTiming, { label: string; detail: string }> = {
+type Options<T extends string> = Record<T, { label: string; detail: string }>;
+const TIMINGS: Options<LyricTiming> = {
   aligned: {
     label: "Word by word",
     detail: "Listens for each word in the vocals. New songs take up to a minute.",
@@ -22,6 +23,16 @@ const TIMINGS: Record<LyricTiming, { label: string; detail: string }> = {
     detail: "Uses the lyrics timed closest to the singing.",
   },
   original: { label: "As found", detail: "Doesn't check the timing." },
+};
+
+const ROMANIZATIONS: Options<Romanization> = {
+  off: { label: "Off", detail: "Shows lyrics only as they're written." },
+  auto: {
+    label: "Automatic",
+    detail: "Shows how to read Korean, Japanese and Chinese lyrics.",
+  },
+  yue: { label: "Chinese as Cantonese", detail: "Reads all Chinese lyrics in jyutping." },
+  cmn: { label: "Chinese as Mandarin", detail: "Reads all Chinese lyrics in pinyin." },
 };
 
 /** What is playing, the mixer, and the history and queue. */
@@ -41,27 +52,18 @@ export function QueueView() {
       )}
       <Mixer levels={state.levels} />
       <div className="space-y-4">
-        <label className="flex items-center justify-between gap-4">
-          <span>
-            <span className="block font-medium">Lyric timing</span>
-            <span className="block text-sm text-foreground/70">
-              {TIMINGS[state.lyricTiming].detail}
-            </span>
-          </span>
-          <select
-            value={state.lyricTiming}
-            onChange={(e) =>
-              send({ type: "lyricTiming", value: e.target.value as LyricTiming })
-            }
-            className="h-11 shrink-0 cursor-pointer rounded-md border border-foreground/25 bg-background px-3 text-base"
-          >
-            {Object.entries(TIMINGS).map(([timing, { label }]) => (
-              <option key={timing} value={timing}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Lyric timing"
+          options={TIMINGS}
+          value={state.lyricTiming}
+          onChange={(value) => send({ type: "lyricTiming", value })}
+        />
+        <Select
+          label="Romanization"
+          options={ROMANIZATIONS}
+          value={state.romanization}
+          onChange={(value) => send({ type: "romanization", value })}
+        />
         <Switch
           label="Keep playing"
           detail="Picks a random song when nothing is up next."
@@ -137,6 +139,38 @@ function Mixer({ levels }: { levels: QueueState["levels"] }) {
         </div>
       ))}
     </section>
+  );
+}
+
+function Select<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Options<T>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-4">
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="block text-sm text-foreground/70">{options[value].detail}</span>
+      </span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="h-11 max-w-[50%] shrink-0 cursor-pointer rounded-md border border-foreground/25 bg-background px-3 text-base"
+      >
+        {(Object.keys(options) as T[]).map((option) => (
+          <option key={option} value={option}>
+            {options[option].label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

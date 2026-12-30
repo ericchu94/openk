@@ -82,5 +82,11 @@ Each is saved in the song's folder, as `lyrics-aligned.json`, `lyrics-matched.js
 [MMS model](https://huggingface.co/onnx-community/mms-300m-1130-forced-aligner-ONNX), which
 is only for non-commercial use. It's downloaded into `models/` the first time (317 MB).
 
+**Romanization** shows how to read Korean (Revised Romanization), Japanese (romaji),
+Cantonese (jyutping) and Mandarin (pinyin) above the lyrics, without tones. Cantonese and Mandarin lyrics
+are usually written the same way, so **Automatic** asks [MusicBrainz](https://musicbrainz.org)
+which one a song is in. If it isn't listed, songs by artists from Hong Kong are read as
+Cantonese and others as Mandarin. The other options decide it.
+
 The first run downloads the separation model (64 MB) into `models/`. To try another model,
 change `MODEL` in `lib/separator.ts`; `audio-separator --list_models` lists them.

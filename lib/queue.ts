@@ -41,6 +41,7 @@ export class Queue {
       seek: { id: 0, position: 0 },
       levels: { instrumental: 100, vocals: 0 },
       lyricTiming: "aligned",
+      romanization: "auto",
       autoplay: true,
       libraryVersion: 0,
       historyVersion: 0,
@@ -70,6 +71,10 @@ export class Queue {
 
   get lyricTiming() {
     return this.state.lyricTiming;
+  }
+
+  get romanization() {
+    return this.state.romanization;
   }
 
   subscribe(listener: Listener) {
@@ -153,6 +158,9 @@ export class Queue {
         break;
       case "lyricTiming":
         state.lyricTiming = command.value;
+        break;
+      case "romanization":
+        state.romanization = command.value;
         break;
       case "autoplay":
         state.autoplay = command.on;

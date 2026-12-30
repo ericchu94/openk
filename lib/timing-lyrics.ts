@@ -1,5 +1,6 @@
+import { chineseSoon } from "./chinese";
 import { getTrack } from "./library";
-import { getAlignedLyrics, hasAlignedLyrics } from "./lyrics";
+import { getAlignedLyrics, getMatchedLyrics, hasAlignedLyrics } from "./lyrics";
 import type { Queue } from "./queue";
 
 // On globalThis so every route shares one line.
@@ -49,7 +50,11 @@ function nextInLine(queues: Queue[]) {
 
 async function time(id: string, getQueues: () => Queue[]) {
   const track = await getTrack(id);
-  if (!track || (await hasAlignedLyrics(id))) return;
+  if (!track) return;
+  // Only takes a moment, so it's known by the time the song plays.
+  const lyrics = await getMatchedLyrics(track);
+  if (lyrics) void chineseSoon(track, lyrics);
+  if (await hasAlignedLyrics(id)) return;
   const show = (isTiming: boolean) =>
     getQueues().forEach((queue) => queue.showTimingLyrics(id, isTiming));
   show(true);
