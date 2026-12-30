@@ -37,6 +37,7 @@ export class Queue {
       current: null,
       upcoming: [],
       playing: false,
+      skipping: false,
       position: 0,
       seek: { id: 0, position: 0 },
       levels: { instrumental: 100, vocals: 0 },
@@ -140,9 +141,11 @@ export class Queue {
         state.playing = command.type === "play";
         break;
       case "skip":
-        this.next();
+        if (this.shouldWait()) state.skipping = true;
+        else this.next();
         break;
       case "previous":
+        state.skipping = false;
         // One at a time, so two quick taps go back two songs.
         this.goingBack = this.goingBack.catch(() => {}).then(() => this.previous());
         await this.goingBack;
@@ -172,6 +175,7 @@ export class Queue {
         this.notify(); // too frequent to save every time
         return;
     }
+    this.finishSkip();
     this.changed();
     this.prepare();
     // Turning it on with nothing playing starts a song.
@@ -202,6 +206,7 @@ export class Queue {
         this.next();
         state.playing = playing;
       }
+      this.finishSkip();
       this.changed();
       this.prepare();
     } catch (error) {
@@ -229,7 +234,26 @@ export class Queue {
     }
   }
 
+  /** Whether skipping now would swap a song that is playing for silence. */
+  private shouldWait() {
+    const { current, upcoming, playing } = this.state;
+    const isHeard = playing && current?.status === "ready";
+    return isHeard && upcoming.length > 0 && !isSettled(upcoming[0]);
+  }
+
+  /** Skips if that was waiting for the next song, and there is nothing to wait for now. */
+  private finishSkip() {
+    const { state } = this;
+    if (!state.skipping || this.shouldWait()) return false;
+    state.skipping = false;
+    // If the next song failed or was removed, the current one just goes on.
+    if (state.upcoming[0]?.status !== "ready") return false;
+    this.next();
+    return true;
+  }
+
   private next() {
+    this.state.skipping = false;
     const { current, position } = this.state;
     // Songs skipped before they made a sound don't count as played, but ones that came
     // from the history go back to it.
@@ -290,7 +314,9 @@ export class Queue {
 
   update(entry: Entry, changes: Partial<Entry>) {
     Object.assign(entry, changes);
+    const skipped = this.finishSkip();
     this.changed();
+    if (skipped) void this.pickNext();
   }
 
   showProgress(entry: Entry, progress: number) {
@@ -308,16 +334,23 @@ export class Queue {
 
   /** Call when a song can't be prepared. */
   failed(entry: Entry) {
+    const { skipping } = this.state;
     this.update(entry, { status: "error" });
     if (!entry.random) return;
     // Nobody asked for this one, so replace it with a song that is sure to work.
     const { playing } = this.state;
     if (this.state.current === entry) this.next();
-    else this.state.upcoming = this.state.upcoming.filter((e) => e !== entry);
+    else {
+      this.state.upcoming = this.state.upcoming.filter((e) => e !== entry);
+      this.state.skipping = skipping;
+    }
     this.changed();
     void this.pickNext(playing, true);
   }
 }
+
+/** Whether a song is done being prepared, or can't be. */
+const isSettled = ({ status }: Entry) => status === "ready" || status === "error";
 
 async function createEntry(source: string, songId: string): Promise<Entry> {
   const song = await getSource(source)?.track(songId);

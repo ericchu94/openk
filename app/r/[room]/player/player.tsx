@@ -107,7 +107,7 @@ export function Player({ address }: { address: string }) {
           {next && (
             <p className="min-w-0 truncate">
               Up next: <span className="font-medium text-white">{next.title}</span> ·{" "}
-              {next.artist}
+              {state?.skipping ? statusText(next) : next.artist}
             </p>
           )}
           <div className="flex shrink-0 items-center justify-between gap-6 @2xl:ml-auto">

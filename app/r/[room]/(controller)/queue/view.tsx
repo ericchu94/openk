@@ -78,7 +78,8 @@ export function QueueView() {
 
 function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
   const send = useSend();
-  const { playing, position } = state;
+  const { playing, position, skipping, upcoming } = state;
+  const next = upcoming[0];
   return (
     <section aria-label="Now playing" className="space-y-4">
       <div className="flex items-center gap-4">
@@ -108,6 +109,9 @@ function NowPlaying({ state, current }: { state: QueueState; current: Entry }) {
         <span>{formatTime(current.duration)}</span>
       </div>
       <PlaybackButtons playing={playing} />
+      <p role="status" className="text-center text-sm text-foreground/70 empty:hidden">
+        {skipping && next && `${next.title} plays once it's ready. ${statusText(next)}`}
+      </p>
       {current.status === "error" && <Retry entry={current} />}
     </section>
   );

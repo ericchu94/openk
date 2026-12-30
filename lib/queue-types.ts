@@ -52,6 +52,8 @@ export type QueueState = {
   current: Entry | null;
   upcoming: Entry[];
   playing: boolean;
+  /** "Next" was pressed, and the current song goes on until the next one is ready. */
+  skipping: boolean;
   /** Seconds into the current song, as last reported by the player. */
   position: number;
   /** `id` changes with every seek, so the player can tell when there is a new one. */
