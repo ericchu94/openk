@@ -13,6 +13,8 @@ import { Share } from "../share";
 import { Karaoke } from "./karaoke";
 
 const REPORT_EVERY_MS = 1000;
+/** How soon the next song starts after one ends. */
+const CHECK_EVERY_MS = 50;
 /** Longer songs take too much memory to load two at once. In seconds. */
 const MAX_PRELOAD = 8 * 60;
 
@@ -303,19 +305,22 @@ function NowPlaying({
     if (!player || !playing) return;
     player.play();
     let lastReport = 0;
-    let frame = requestAnimationFrame(function tick(now) {
-      setPosition(player.heardPosition);
+    // A timer, since browsers don't draw frames for a tab in the background.
+    const timer = setInterval(() => {
       if (player.position >= player.duration) {
+        clearInterval(timer);
         void send({ type: "ended", key });
-        return;
-      }
-      if (now - lastReport > REPORT_EVERY_MS) {
-        lastReport = now;
+      } else if (Date.now() - lastReport >= REPORT_EVERY_MS) {
+        lastReport = Date.now();
         void send({ type: "position", key, position: player.position });
       }
+    }, CHECK_EVERY_MS);
+    let frame = requestAnimationFrame(function tick() {
+      setPosition(player.heardPosition);
       frame = requestAnimationFrame(tick);
     });
     return () => {
+      clearInterval(timer);
       cancelAnimationFrame(frame);
       if (player.playing) player.pause();
     };
